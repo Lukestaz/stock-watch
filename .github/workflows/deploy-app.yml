@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app ca948d2 ALERTS-OFF'
+        description: 'Type DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY'
         required: true
         type: string
 permissions:
@@ -24,7 +24,7 @@ jobs:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app ca948d2 ALERTS-OFF'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
           assert bindings[0]['binding']=='DB' and bindings[0]['database_name']=='stock-watch' and bindings[0]['database_id']=='4cb54afc-8f2d-4f62-8b6b-7d59f343b938'
           config={'name':'stock-watch-app','main':'src/account-runtime.mjs','compatibility_date':'2026-10-19','workers_dev':True,'preview_urls':False,
             'd1_databases':[{k:bindings[0][k] for k in ['binding','database_name','database_id']}],
-            'vars':{'ACCOUNTS_ENABLED':'true','APP_ORIGIN':os.environ['APP_URL'],'GOOGLE_CLIENT_ID':'19866673111-hg5958bvoiqoa5crrt0jmalvh1mssfvk.apps.googleusercontent.com','BUILD_SHA':os.environ['RELEASE_SHA'],'FRIENDS_ALERTS_ENABLED':'false','FRIENDS_ENROLLMENT_ENABLED':'false','FRIENDS_SCHEDULE_ENABLED':'false'},
+            'vars':{'ACCOUNTS_ENABLED':'true','APP_ORIGIN':os.environ['APP_URL'],'GOOGLE_CLIENT_ID':'19866673111-hg5958bvoiqoa5crrt0jmalvh1mssfvk.apps.googleusercontent.com','BUILD_SHA':os.environ['RELEASE_SHA'],'FRIENDS_ALERTS_ENABLED':'false','FRIENDS_ENROLLMENT_ENABLED':'false','FRIENDS_SCHEDULE_ENABLED':'false','SIMPLICITY_READ_ONLY':'true'},
             'ratelimits':[{'name':'ACCOUNT_LIMIT','namespace_id':'1986667311','simple':{'limit':30,'period':60}}],
             'assets':{'directory':'./static','binding':'ASSETS','run_worker_first':True},
             'services':[{'binding':'PRICES','service':'stock-watch-prices'}],'triggers':{'crons':[]}}
@@ -146,5 +146,8 @@ jobs:
           for(const path of ['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'])assert.equal((await get(path)).status,503,'Alert route unexpectedly enabled');
           assert.equal((await get('/api/v1/watchlist')).status,403,'Bare unauthenticated request must be refused by the origin check');
           assert.equal((await fetch(process.env.APP_URL+'/api/v1/watchlist',{headers:{'Sec-Fetch-Site':'same-origin'},redirect:'error',signal:AbortSignal.timeout(20000)})).status,401,'Same-origin unauthenticated request must return 401');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
+          const fund=await get('/api/v1/fund?series=simplicity:kiwisaver:high-growth');
+          assert.notEqual(fund.status,404,'Simplicity fund route still disabled');
+          assert.ok([200,503].includes(fund.status),'Unexpected fund route status '+fund.status);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
           JS
