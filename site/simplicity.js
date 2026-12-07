@@ -1,6 +1,6 @@
 import { validateFundView } from './simplicity-view.mjs';
 const $ = s => document.querySelector(s), scheme = $('#scheme'), fund = $('#fund'), result = $('#result'), status = $('#status'), reload = $('#reload'), chart = $('#chart');
-const catalogue = { kiwisaver:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['default','Default'],['conservative','Conservative'],['defensive','Defensive']], investment:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['conservative','Conservative']] };
+const catalogue = { kiwisaver:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['default','Default'],['conservative','Conservative'],['defensive','Defensive']], investment:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['conservative','Conservative'],['nz-share','NZ Share'],['nz-bond','NZ Bond'],['nz-cash','NZ Cash'],['hedged-global-share','Hedged Global Share'],['unhedged-global-share','Unhedged Global Share'],['hedged-global-bond','Hedged Global Bond']] };
 const key = 'stock-watch:simplicity-ui:v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}

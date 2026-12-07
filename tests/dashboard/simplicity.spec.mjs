@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 const origin='http://127.0.0.1:4173',highGrowth='simplicity:kiwisaver:high-growth',growth='simplicity:kiwisaver:growth';
+const investmentSeries=['high-growth','growth','balanced','conservative','nz-share','nz-bond','nz-cash','hedged-global-share','unhedged-global-share','hedged-global-bond'].map(slug=>'simplicity:investment:'+slug);
 function fund(seriesId=highGrowth,base=1){const history=[{asOfDate:'2025-01-01',price:base-.1},...Array.from({length:40},(_,i)=>({asOfDate:new Date(Date.UTC(2026,8,26+i)).toISOString().slice(0,10),price:Number((base+i/100).toFixed(4))}))];return{snapshot:{seriesId,currency:'NZD',...history.at(-1),fetchedAt:'2026-11-07T11:30:00Z',freshness:'unchecked',identityVerified:false,alertEligible:false},history,cache:{state:'fresh'}};}
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const loaded=async page=>{await expect(page.locator('#result')).toBeVisible();await expect(page.locator('#result')).toHaveAttribute('aria-busy','false');};
@@ -25,10 +26,19 @@ test('price, date, change, chart, recent table and compact provenance',async({pa
 });
 test('scheme, fund and range persist',async({page})=>{
   await page.goto('/simplicity.html');await loaded(page);await page.getByLabel('Scheme',{exact:true}).selectOption('investment');
-  await expect(page.locator('#name')).toHaveText('Investment · High Growth');await expect(page.locator('#fund option')).toHaveCount(4);
+  await expect(page.locator('#name')).toHaveText('Investment · High Growth');await expect(page.locator('#fund option')).toHaveCount(10);
   await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:investment:growth');await expect(page.locator('#name')).toHaveText('Investment · Growth');
   await button(page,'3M').click();await page.reload();await loaded(page);
   await expect(page.getByLabel('Scheme',{exact:true})).toHaveValue('investment');await expect(page.getByLabel('Fund',{exact:true})).toHaveValue('simplicity:investment:growth');await expect(button(page,'3M')).toHaveAttribute('aria-pressed','true');
+});
+test('all ten Investment series are listed with exact identities and request their own ID',async({page})=>{
+  await page.goto('/simplicity.html');await loaded(page);await page.getByLabel('Scheme',{exact:true}).selectOption('investment');await loaded(page);
+  expect(await page.locator('#fund option').evaluateAll(options=>options.map(o=>o.value))).toEqual(investmentSeries);
+  await expect(page.locator('#fund option[value$="homes-and-income"]')).toHaveCount(0);
+  await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:investment:nz-cash');await expect(page.locator('#name')).toHaveText('Investment · NZ Cash');await loaded(page);
+  expect(page.fundRequests.at(-1)).toBe('simplicity:investment:nz-cash');
+  await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:investment:unhedged-global-share');await expect(page.locator('#name')).toHaveText('Investment · Unhedged Global Share');await loaded(page);
+  expect(page.fundRequests.at(-1)).toBe('simplicity:investment:unhedged-global-share');
 });
 test('ranges redraw locally and table expands with preceding-observation changes',async({page})=>{
   await page.goto('/simplicity.html');await loaded(page);
