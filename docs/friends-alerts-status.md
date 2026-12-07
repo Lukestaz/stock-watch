@@ -1,6 +1,6 @@
 # Friends email alerts: current status
 
-Checkpoint: 2026-12-01 NZDT, late evening (previous checkpoint 2026-12-01 earlier; before that 2026-11-27). Main was at `82fd307` when this was written. This is a repository handover, not proof of production health. Verify the branch, commit and latest checks before relying on it.
+Checkpoint: 2026-12-07 NZDT, late evening (previous checkpoints 2026-12-01 and 2026-11-27). Main was at `c185b91` when this was written (the squash merge of PR #14, on top of bot commit `eb312c3`). This is a repository handover, not proof of production health. Verify the branch, commit and latest checks before relying on it.
 
 ## Revisions
 
@@ -9,6 +9,8 @@ Checkpoint: 2026-12-01 NZDT, late evening (previous checkpoint 2026-12-01 earlie
 - PR #10 was squash-merged as `ffe9ec7`. It changes only the post-deploy verification in that workflow: a bare `GET /api/v1/watchlist` must return 403, and the same request with `Sec-Fetch-Site: same-origin` must return 401.
 - PR #11 was squash-merged as `ac90f59`, and PR #12 as `f612eb0`. Both are docs-only updates to this document.
 - PR #13 was squash-merged as `82fd307`. It changes only the deploy workflow: the generated vars gain `SIMPLICITY_READ_ONLY: 'true'`, the confirmation text becomes `DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY`, and a post-deploy check asserts `GET /api/v1/fund?series=simplicity:kiwisaver:high-growth` is not 404 and is 200 or 503.
+- PR #14 was squash-merged as `c185b91`. Docs only: it records PRs #10 to #13, the red then owner-reported green deploy runs, and the owner's browser observations in this document and in `docs/simplicity-status.md`.
+- PR #15 (`feat/simplicity-show-all-investment-series`, head `572f7f6`) is open and unmerged. It adds six Investment series to the Simplicity page dropdown and updates the browser spec. See Observed facts for its checks. It is not deployed, and merging it would not change production (the deploy workflow is pinned to `ca948d2`).
 - Draft PR #4 (`feature/multi-user-alerts`), head `06cd935`: the original work. Unmerged and unchanged.
 - Capacity-full feedback: API and store changes in `692a6dc`; client change, new tests and status edits in `38291b8`.
 - PR #4 worker documents: 14 files copied verbatim from `06cd935` (see below).
@@ -28,6 +30,7 @@ Checkpoint: 2026-12-01 NZDT, late evening (previous checkpoint 2026-12-01 earlie
 | The browser-job pointer on `ci-results` names commit `51e99d3` on main (run 43551507860, number 7, 2026-11-14, success, 40 of 40 passed). It predates `ca948d2`, so no browser-job result for `ca948d2` is recorded there. | `simplicity-browser/latest.json` on `ci-results`, read through the connector on 2026-12-01. |
 | No `ci-results` record was read for `e51f82d`, `ffe9ec7`, `ac90f59`, `f612eb0` or `82fd307`. Per `docs/automation-outcomes.md` the publishers cover Simplicity jobs only, so the deploy workflow's results are not published there, and a missing record is not evidence of success or failure. | `docs/automation-outcomes.md` and the `ci-results` pointers above. |
 | Actions list excerpt (9 of 864 runs): "Deploy Stock Watch app" #49, run manually by the repository owner on main, Nov 27 at 2:05 PM NZDT, failed after 51 s. "Assembled verification and preview tests" #34 (15 s) and "Friends staging build tests" #20 (9 s) succeeded on the push of `ca948d2`, Nov 27 at 12:24 PM NZDT. Scheduled "Monitor stock alerts" #81 (Nov 28) and #82 (Dec 1, 4:46 PM) and "Refresh ticker catalogue" #46 to #49 (Nov 28 to Dec 1) succeeded. No Deploy run newer than #49 appeared in that excerpt, which was captured before the later deploy re-run. | Text pasted by the repository owner on 2026-12-01 from the Actions tab. The excerpt is partial (the Simplicity verification run is not in it), so absence of other runs from it proves nothing. Run IDs and commit SHAs for these runs were not shown. |
+| Main after `82fd307` and before PR #14: ten commits, all by github-actions[bot] (five "Refresh public ticker catalogue", five "Update price snapshot and alert state"), the last `eb312c3` at 2026-12-06T18:53:13Z. No human, workflow, code or docs commit landed in that range. | `list_commits` on main since 2026-12-01 through the connector, 2026-12-07. Commit contents were not read. |
 | In the "Simplicity feed diagnostics" workflow, `verify` failed at `38291b8` on feed 404s that do not exercise friends code (inferred from the step name and output). It passes at `a5f3dbb` and `d88b3c6`, and the `ca948d2` verification record above shows all 16 feeds at HTTP 200. That PR #8's CloudFront fix is the reason is an inference, because the logs were not read. | Owner-supplied step output on 2026-11-26, GitHub check runs and the `ci-results` record, as above. |
 | In the `adapter` job at `38291b8`, the six new tests in `account-capacity-feedback.test.mjs` (numbered 101 to 106) and the five new diagnosis tests in `account-symbol-capacity.test.mjs` (numbered 255 to 259) reported `ok`. | Log output pasted by the repository owner on 2026-11-26 and searched by me. TAP summary totals were not found, so totals are not recorded. The equivalent logs at `a5f3dbb` and `d88b3c6` were not read. |
 | The first flags-off deploy run of "Deploy Stock Watch app" for `ca948d2` (#49) ended red. Its earlier assertions passed: health, four assets, and three friends routes returning 503. It failed at the last one: a bare Node `fetch` to `/api/v1/watchlist` received 403 where the script expected 401. | Run result and failure output reported by the repository owner. |
@@ -37,8 +40,12 @@ Checkpoint: 2026-12-01 NZDT, late evening (previous checkpoint 2026-12-01 earlie
 | Production `/api/health` reported build `ca948d28e35064861addcfec177d2284c17a870b`, mode `account-preview`, and database bound and ready, after the first deploy. I did not read the health response after the re-run. | Response pasted by the repository owner; the time of the fetch was not recorded. The re-run's own post-deploy step checks the build, mode, database and absence of friends capability flags. |
 | After the first flags-off deploy, the Simplicity funds page showed "Fund preview is not enabled on this deployment." That message appears only for an HTTP 404 from `/api/v1/fund`, and the route returns 404 unless `SIMPLICITY_READ_ONLY` is `'true'`. The first deploy's generated config did not set it. After the re-run the owner reported the page looks good; no fund, price or date detail was supplied. | Owner screenshot at 23:00 NZDT on 2026-12-01; reading `site/simplicity.js` and `worker/src/simplicity-route.mjs` on main. That the missing var caused the 404 is an inference, as the deployed bindings were not read. |
 | Owner browser observations on 2026-12-01 (22:49 to 23:08 NZDT): the signed-out page loaded and offered Google sign-in; sign-in completed and the menu read "Signed in · cloud watchlist"; the Account panel text said account edits save to the cloud and guest edits stay on the device, with no friends or email-alert section in the text supplied. | Owner screenshots and pasted text. Only a menu and part of the panel were seen, so absence of a friends panel is provisional. Watchlist contents are deliberately not recorded here. |
-| After sign-in, and again after adding a stock, several price cards showed "Rate limited; retry shortly (HTTP 429)" and a status line reported 8 failed lookups with older data retained. All cards filled in within about a minute without action. The cause was not identified. Possible sources are the 30 requests per 60 seconds `ACCOUNT_LIMIT` binding, the price-cache budget table or the market-data provider. | Owner screenshots and report. No request counts or logs were read. |
-| The monitor status panel reported email and WhatsApp as "configured, delivery unverified", prices delayed at least 15 minutes, and that scheduled alerts use repository configuration, not account targets. It showed "Monitor run 2026-11-26T22:16:04Z · Backend report: OK", which is older than the scheduled "Monitor stock alerts" runs on Nov 28 and Dec 1 in the Actions excerpt. Why was not determined. | Text pasted by the owner. I did not read the monitor workflow or report path. |
+| After sign-in, and again after adding a stock, several price cards showed "Rate limited; retry shortly (HTTP 429)" and a status line reported 8 failed lookups with older data retained. All cards filled in within about a minute without action. The owner later reported seeing no 429s (2026-12-07 22:49 NZDT, no detail supplied). | Owner screenshots and reports. No request counts or logs were read. |
+| Code reading of the 429 path (main at `c185b91`, deploy workflow and app Worker at `ca948d2`): the deploy workflow rewrites the price endpoint in `site/market-data.js` from the price Worker's URL to `/api`; the app Worker's `/api/v1/stock` forwards to the price Worker over a service binding (`PRICES`) and does not apply `ACCOUNT_LIMIT` on that path; the price Worker applies `CLIENT_LIMIT` (30 per 60 s, keyed by the `CF-Connecting-IP` header, or `unknown` if absent) before its cache lookup, and `UPSTREAM_LIMIT` (30 per 60 s, one global key `provider-fetch`) on an edge-cache miss, and returns 429 with `Retry-After: 60` for either; the page makes one request per symbol, three at a time, caches a result for 5 minutes, and waits at least 60 s before retrying a failed symbol. | Files read through the connector on 2026-12-07: `.github/workflows/deploy-app.yml`, `worker/src/account-app.mjs`, `worker/src/account-runtime.mjs`, `worker/src/index.mjs`, `worker/src/price-cache.mjs`, `worker/wrangler.jsonc`, `site/market-data.js`. These show repository configuration, not the deployed Cloudflare limits. |
+| The monitor panel reported email and WhatsApp as "configured, delivery unverified", prices delayed at least 15 minutes, and that scheduled alerts use repository configuration, not account targets. It showed "Monitor run 2026-11-26T22:16:04Z · Backend report: OK". | Text pasted by the owner on 2026-12-01. |
+| Code reading of the monitor timestamp: `scripts/monitor.py` writes `updated` (the run time) into `site/data.json` on every run; `monitor.yml` commits `site/data.json` and `state/` to main when they change; the deploy workflow copies `site/` from the pinned commit `ca948d2` into the Worker's static assets; the Pages workflow publishes only `legacy-pages`. The last `site/data.json` commit reachable from `ca948d2` is `25e7ac9` at 2026-11-26T22:16:06Z, two seconds after the panel's run time. | Files and `list_commits` (path `site/data.json`, up to `ca948d2`) read through the connector on 2026-12-07. The `data.json` contents at that commit were not read, and that the panel reads `/data.json` was not checked. |
+| Several commits with the monitor's message fall outside the monitor's cron window (weekdays 13:07 to 21:52 UTC): for example 2026-12-05T03:03:06Z (a Saturday) and 2026-12-02T11:44:56Z. The earlier 2026-11-26T22:16:06Z commit is also just outside it. | `monitor.yml` and `list_commits` through the connector, 2026-12-07. Whether manual dispatches or another workflow explains this was not checked. |
+| PR #15 at head `572f7f6`: seven check runs completed 2026-12-07 (about 10:01 to 10:03 UTC): two `browser-tests` succeeded, `verify` succeeded, `staging-build` succeeded, three `publish-summary` skipped (expected for a pull request), none failed. The runs are attributed to `572f7f6` by start time. | GitHub check runs read through the connector on 2026-12-07 NZDT. Job logs were not read, so there are no test counts, and which `browser-tests` run is the Simplicity one was not distinguished. |
 | The corrected PR #10 assertions have not been run locally on Node 22. They ran on the real Worker in the owner-reported green re-run. | My own earlier local mock on Node 20, and the owner report above. |
 
 ## What is implemented (merged and deployed flags-off, not enabled)
@@ -59,19 +66,19 @@ Tests use local SQLite with the full migration chain, fake SMTP sockets, seeded 
 | State | Status |
 |---|---|
 | Committed | Yes. |
-| CI-tested | The Simplicity verification job passed on main at `ca948d2` (run 45910733530, per `ci-results`). At the last PR head read (`d88b3c6`): 19 checks completed, none failed. The friends staging and assembled-verification workflows succeeded on the `ca948d2` push (owner-supplied Actions excerpt). No result was read for the browser job on `ca948d2`, or for the later merges. The capacity-full tests are evidenced as `ok` only by the owner-supplied `adapter` log at `38291b8`. |
-| Merged | Yes. PR #7 as `ca948d2`, PR #9 as `e51f82d`, PR #10 as `ffe9ec7`, PR #11 as `ac90f59`, PR #12 as `f612eb0`, PR #13 as `82fd307`. |
-| Deployed | `ca948d2` with all friends flags false, no cron and `SIMPLICITY_READ_ONLY` true, per the workflow configuration and the owner-reported green re-run. Health after the re-run was not read. |
+| CI-tested | The Simplicity verification job passed on main at `ca948d2` (run 45910733530, per `ci-results`). At the last PR #7 head read (`d88b3c6`): 19 checks completed, none failed. The friends staging and assembled-verification workflows succeeded on the `ca948d2` push (owner-supplied Actions excerpt). No result was read for the browser job on `ca948d2`, or for the merges after it. The capacity-full tests are evidenced as `ok` only by the owner-supplied `adapter` log at `38291b8`. PR #15 (not merged) has all its checks completed with none failed; logs not read. |
+| Merged | Yes. PR #7 as `ca948d2`, PR #9 as `e51f82d`, PR #10 as `ffe9ec7`, PR #11 as `ac90f59`, PR #12 as `f612eb0`, PR #13 as `82fd307`, PR #14 as `c185b91`. PR #15 is open, not merged. |
+| Deployed | `ca948d2` with all friends flags false, no cron and `SIMPLICITY_READ_ONLY` true, per the workflow configuration and the owner-reported green re-run. Health after the re-run was not read. Nothing newer than `ca948d2` is deployed. |
 | Verified | Partly. The re-run is owner-reported green, which covers health, assets, the three 503 routes, the 403 and 401 checks and the fund-route check. Signed-out and signed-in browser checks are partly done (see Observed facts); the friends panel was not fully inspected. |
 | Enabled | Friends alerts: no. Verification, enrolment and schedule flags are false and the app cron is empty, as far as the configuration shows. The read-only Simplicity fund API: yes (flag true in the generated config). |
 
 ## Unknown
 
-- Cloudflare-side secrets and bindings were not inspected. The flags states rest on the workflow configuration and the owner-reported results.
+- Cloudflare-side secrets, bindings and rate-limit settings were not inspected. The flag states rest on the workflow configuration and the owner-reported results.
 - The re-run's number, ID, step summary and the fund route's HTTP status.
-- Workflow results on main for the browser job at `ca948d2` and for the later merges. The `ci-results` pointers do not cover them, and the connector cannot list workflow runs.
-- The cause and frequency of the HTTP 429 bursts after sign-in and after adding a stock, and whether this is new since the `ca948d2` deploy.
-- Why the monitor panel's "Monitor run" time is older than the latest scheduled monitor runs.
+- Workflow results on main for the browser job at `ca948d2` and for the merges after it. The `ci-results` pointers do not cover them, and the connector cannot list workflow runs.
+- Whether the price Worker receives a client IP on requests forwarded over the service binding. If it does not, every browser using the app shares one `unknown` bucket. Also unknown: the watchlist size and request counts behind the observed 429s, which is why the cause is a reading of the code and not a measurement.
+- That the panel's "Monitor run" time is read from `/data.json`, and why monitor-message commits fall outside the cron window.
 - Whether production's own Simplicity refresh was affected by the feed problem, and whether it is healthy now.
 - Real delivery, quota behaviour and entitlement limits for Gmail and the market-data provider.
 
@@ -84,6 +91,7 @@ Tests use local SQLite with the full migration chain, fake SMTP sockets, seeded 
 - The capacity message must not imply an account's own count, because the limit counts distinct symbols across all accounts.
 - The deploy so far was validation bootstrap, not alert activation.
 - The deploy workflow's generated config is the source of production vars. Omitting a var can switch a feature off (observed once with `SIMPLICITY_READ_ONLY`), so any var the live app needs must be listed there, and the confirmation text names what each deploy turns on.
+- The deploy workflow is pinned to a release SHA. Merging to main does not change production, and showing newer code live needs a separate reviewed pin and approval.
 
 ## PR #4 worker documents
 
@@ -97,7 +105,8 @@ These 14 files were copied verbatim from PR #4 (`feature/multi-user-alerts` at `
 - `SYMBOL_CAPACITY.md` (copied from PR #4) still describes capacity refusals as generic conflicts. Capacity-full feedback supersedes that. Other copied documents describe earlier states as unwired; `FRIENDS_RUNTIME.md` and `FRIENDS_UI_RELEASE.md` describe the wired default-off state.
 - `migrate-production-friends-schema.yml` on main asserts a baseline of only migrations `0001` to `0004` and pins an old revision. Production already has all 11, so its preflight would fail. It is stale and should be retired in a separate change.
 - The deploy workflow is pinned to `ca948d2` and its confirmation text. Automatic app deployment is paused pending a reviewed release policy.
-- The page appears to fetch many symbols at once after sign-in and after a watchlist change, which can trigger transient HTTP 429 responses. Request fan-out against the 30 per 60 second limit has not been analysed.
+- The deployed page requests prices one symbol per request through the app Worker to the price Worker, whose per-client and upstream limits are each 30 requests per 60 seconds (repository configuration). A watchlist of more than about 30 symbols can exceed that in one refresh, and a failed symbol is retried no sooner than 60 seconds later. Request fan-out against those limits has been read from code but not measured. Options (not started, each needing its own change and approval): pace or batch client requests, raise the limits, or forward the client IP so each user has a separate bucket.
+- The deployed app serves a `site/data.json` baked in at the pinned commit, so the panel's monitor time and legacy targets are frozen until the next app deploy. The monitor itself runs from the repository and keeps committing to main.
 - Event and outbox history retention policy is not defined.
 - Gmail and market-data usage is not counted against legacy jobs sharing the same accounts.
 
@@ -114,11 +123,12 @@ Each needs separate, action-specific approval. Passing CI is not enough. Product
 
 ## Next steps
 
-1. Record the re-run's number and step summary if available, and read the health endpoint again after the re-run.
-2. Read the browser job and main's other workflow results for the later merges (owner-supplied from the Actions tab, or a connector that exposes workflow runs).
-3. Inspect the Account panel fully while signed in and record that no friends or email-alert section appears with the flags false.
-4. Analyse request fan-out against the 30 per 60 second limit if the 429 bursts keep recurring.
-5. Read the monitor workflow and report path to explain the stale "Monitor run" time.
-6. Retire the stale production migration workflow separately.
-7. Read the job logs if `verify` or the capacity-full tests are relied on.
-8. Decide separately on staging and the two-account acceptance test; each needs its own approval.
+1. Decide whether to merge PR #15 (checks completed, none failed; logs not read). Showing its six series live then needs a separate release-pin change and its own approval.
+2. Record the re-run's number and step summary if available, and read the health endpoint again after the re-run.
+3. Read the browser job and workflow results for merges after `ca948d2` (owner-supplied from the Actions tab, or a connector that exposes workflow runs).
+4. Inspect the Account panel fully while signed in and record that no friends or email-alert section appears with the flags false.
+5. Choose a fix for the 429 bursts (pace or batch, raise limits, or forward the client IP) after confirming the watchlist size and whether the forwarded request carries a client IP.
+6. Confirm that the panel reads `/data.json`, and find out why monitor-message commits fall outside the cron window.
+7. Retire the stale production migration workflow separately.
+8. Read the job logs if `verify` or the capacity-full tests are relied on.
+9. Decide separately on staging and the two-account acceptance test; each needs its own approval.

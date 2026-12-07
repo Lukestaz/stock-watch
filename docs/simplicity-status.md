@@ -2,9 +2,26 @@
 
 Updated 2026-11-08 NZDT for PR #5: https://github.com/Lukestaz/stock-watch/pull/5. Source branch: feat/simplicity-fund-monitor. Last verified application checkpoint: b80f918f2e34b8b064802654b87d0f8536d9bee5. The subsequent CI/docs follow-up is not covered by those earlier results until its own checks complete.
 
-Updated 2026-12-01 NZDT (docs only, on `docs/deploy-and-simplicity-checkpoint`): PR #8 is merged and the app is deployed with the read-only fund API enabled; see the 2026-12-01 section below. Statements further down that describe PR #8 or its branch as unmerged are historical.
+Updated 2026-12-07 NZDT (docs only, on `docs/price-429-and-monitor-snapshot`): see the 2026-12-07 section below for the stale monitor time, the price-request limits and PR #15. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.
 
-Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in the next section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in the next section. Checks for the commit that added this text have not been read. (This was true on 2026-11-26 and is superseded by the 2026-12-01 section.)
+Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in a later section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in that section. Checks for the commit that added this text have not been read. (This was true on 2026-11-26 and is superseded by the 2026-12-01 section.)
+
+## 2026-12-07 monitor time, price limits and fund list
+
+### Observed facts
+
+- PR #14 was squash-merged into main as `c185b91` (docs only). Between `82fd307` and PR #14, main received ten commits, all by github-actions[bot] (ticker catalogue refreshes and "Update price snapshot and alert state"), the last `eb312c3` at 2026-12-06T18:53:13Z. Source: `list_commits` through the connector, 2026-12-07.
+- The Simplicity page's "Monitor run" time shown on 2026-12-01 (2026-11-26T22:16:04Z) matches a baked snapshot: the deploy workflow copies `site/` from the pinned commit `ca948d2` into the Worker's assets, `scripts/monitor.py` writes its run time into `site/data.json`, and the last `site/data.json` commit reachable from `ca948d2` is `25e7ac9` at 2026-11-26T22:16:06Z. The monitor workflow keeps committing to main from the repository (Dec 2 to Dec 6). Source: file reads and `list_commits` through the connector, 2026-12-07. Not checked: the `data.json` contents at that commit, and that the page reads `/data.json`.
+- Several monitor-message commits fall outside the workflow's cron window (weekdays 13:07 to 21:52 UTC), for example 2026-12-05T03:03:06Z (a Saturday). The reason was not checked.
+- Price requests on the deployed app go through `/api/v1/stock` on the app Worker, which forwards to the separate price Worker over a service binding. `ACCOUNT_LIMIT` is not applied on that path. The price Worker's repository configuration sets two 30-requests-per-60-seconds limits (per client and upstream); the page requests one symbol per call. This concerns the dashboard, not the Simplicity fund route, which has its own `ACCOUNT_LIMIT` check. Details are in `docs/friends-alerts-status.md`. Source: file reads through the connector, 2026-12-07; deployed Cloudflare limits were not inspected.
+- On main at `c185b91` the Simplicity page's dropdown lists 10 funds: six KiwiSaver and four Investment. The owner reported on 2026-12-07 that no more are showing, and asked for the other Investment series to be exposed. The worker catalogue lists eleven Investment identities (including Homes and Income) and `simplicity-feed-health.mjs` maps sixteen feed files; Homes and Income has none.
+- PR #15 (`feat/simplicity-show-all-investment-series`, head `572f7f6`) adds NZ Share, NZ Bond, NZ Cash, Hedged Global Share, Unhedged Global Share and Hedged Global Bond to the Investment dropdown (4 to 10 entries) and updates the browser spec (option count, exact series IDs, absence of Homes and Income, requests for two of the new series). It changes `site/simplicity.js` (one line) and `tests/dashboard/simplicity.spec.mjs`. It is open, not merged and not deployed. Its seven check runs completed on 2026-12-07 with none failed: two `browser-tests`, `verify` and `staging-build` succeeded and three `publish-summary` jobs were skipped. Logs were not read, so there are no test counts, and which `browser-tests` run is the Simplicity one was not distinguished. Runs are attributed to `572f7f6` by start time.
+
+### Inferences, unresolved questions and limits
+
+- The deploy workflow is pinned to `ca948d2`, so merging PR #15 does not change production. Showing the six series live needs a separate reviewed release pin (new pinned SHA and confirmation text) and its own approval. Such a redeploy would also replace the baked `data.json` with a newer one.
+- Exposing the series shows published unit prices only. Fund identity stays unverified, publication freshness stays unchecked, and alerts and monitoring stay disabled for every fund. KiwiSaver and Investment keep distinct series IDs.
+- The live Worker has not been observed serving these six series. The CI feed record for `ca948d2` shows all sixteen files parsing with an as-of date of 2026-11-25, which is a runner-side check and not a response from the deployed Worker.
 
 ## 2026-12-01 deployment and restoration
 
@@ -23,7 +40,7 @@ Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 205
 - The deploy workflow's generated config is the source of production vars, so omitting a var can switch a feature off. This was observed once. Any var the live app needs must be in that config.
 - Publication freshness remains unchecked, fund identity remains unverified, and alerts and monitoring stay disabled for every fund. The deployed cache keeps a one-hour retrieval TTL, so the first request after expiry fetches the feed.
 - The latest observation date shown on the live page was not supplied. The CI run's 2026-11-25 date is not evidence of what the page displayed.
-- Showing the six other Investment series is a separate reviewed UI change.
+- Showing the six other Investment series is a separate reviewed UI change (now PR #15, open).
 
 ## 2026-11-26 feed source change (historical; merged as PR #8)
 
@@ -122,6 +139,6 @@ The ten downloaded feeds at that checkpoint are KiwiSaver High Growth, Growth, B
 3. Prepare dashboard navigation only as a separate reviewed change. Discover a genuinely non-production D1 target and deployment configuration before proposing preview work.
 4. Obtain explicit approval for resolved migration/deployment targets; apply 0005 only to the approved database, deploy approved preview and verify gating, persistence and failures.
 5. Resolve independent identity and publication-freshness policy before alert activation. Keep public prices separate from user-scoped financial data.
-6. 2026-12-01 update: the dashboard link, production deployment and read-only flag are now in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. Still open: record the live page's fund, price and as-of date, add the six other Investment series to the dropdown as a reviewed UI change, and keep identity and freshness policy as the gate before any alert work.
+6. 2026-12-07 update: the dashboard link, production deployment and read-only flag are in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. Still open: record the live page's fund, price and as-of date; decide on PR #15 (six more Investment series in the dropdown, open, checks completed with none failed) and, if merged, a separate release pin before they appear live; and keep identity and freshness policy as the gate before any alert work.
 
 The reviewed app deployment workflow is manual and pinned to a separate release; this PR is not deployment approval. No merge, deployment, migration, provider setup or notification action is authorised by the CI/docs follow-up.
