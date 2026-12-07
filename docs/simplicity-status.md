@@ -2,9 +2,30 @@
 
 Updated 2026-11-08 NZDT for PR #5: https://github.com/Lukestaz/stock-watch/pull/5. Source branch: feat/simplicity-fund-monitor. Last verified application checkpoint: b80f918f2e34b8b064802654b87d0f8536d9bee5. The subsequent CI/docs follow-up is not covered by those earlier results until its own checks complete.
 
-Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in the next section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in the next section. Checks for the commit that added this text have not been read.
+Updated 2026-12-01 NZDT (docs only, on `docs/deploy-and-simplicity-checkpoint`): PR #8 is merged and the app is deployed with the read-only fund API enabled; see the 2026-12-01 section below. Statements further down that describe PR #8 or its branch as unmerged are historical.
 
-## 2026-11-26 feed source change (proposed, not merged)
+Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in the next section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in the next section. Checks for the commit that added this text have not been read. (This was true on 2026-11-26 and is superseded by the 2026-12-01 section.)
+
+## 2026-12-01 deployment and restoration
+
+### Observed facts
+
+- PR #8 (CloudFront feed sources) was squash-merged into main as `30aa076`, per the friends-alerts status record of main's history. The app was then deployed at `ca948d2` by the manual workflow "Deploy Stock Watch app".
+- Simplicity verification run 45910733530 (number 41, attempt 1) on main at `ca948d2`, recorded 2026-11-26T23:25:07Z, passed: 82 of 82 Simplicity tests, 299 of 299 account tests, UI syntax check, and all 16 feed series at HTTP 200 and parsed, with an as-of date of 2026-11-25. The record states deployed, remote migration and alerts activated all false. Source: `simplicity/latest.json` on `ci-results`, read through the connector on 2026-12-01; `sourceSha` and `sourceRef` matched. This ran on a CI runner, not from the deployed Worker.
+- After the first flags-off deploy of `ca948d2` (workflow from PR #9), the Simplicity funds page showed "Fund preview is not enabled on this deployment." `site/simplicity.js` shows that message only for an HTTP 404 from `/api/v1/fund`, and `worker/src/simplicity-route.mjs` returns 404 unless `env.SIMPLICITY_READ_ONLY === 'true'`. The first deploy's generated config did not set that var. Source: owner screenshot at 23:00 NZDT on 2026-12-01 and the files above on main. That the missing var was the cause is an inference; the deployed bindings were not read.
+- PR #13 was squash-merged as `82fd307`. It adds `SIMPLICITY_READ_ONLY: 'true'` to the deploy workflow's generated vars, changes the confirmation text to `DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY`, and adds a post-deploy check that `GET /api/v1/fund?series=simplicity:kiwisaver:high-growth` is not 404 and is 200 or 503. The friends flags stay false, the app cron stays empty, and there is no migration or secret change.
+- The owner ran the workflow with the new confirmation text and reported it green, then reported the Simplicity page looks good. Source: owner messages on 2026-12-01 at 23:07 and 23:08 NZDT. The run number, step summary, the fund route's HTTP status, and the fund, price and date shown were not supplied, so the first live feed fetch by the Worker is reported working but not independently evidenced.
+- The page's fund dropdown (`site/simplicity.js` on main) lists 10 funds: six KiwiSaver (High Growth, Growth, Balanced, Default, Conservative, Defensive) and four Investment (High Growth, Growth, Balanced, Conservative). The six other Investment series (NZ Share, NZ Bond, NZ Cash, Hedged Global Share, Unhedged Global Share, Hedged Global Bond) are requestable through the API when the flag is on but are not in the dropdown. Investment Homes and Income has no download link and no feed.
+- A "Simplicity funds" link appears on the stock dashboard (owner screenshot, 2026-12-01).
+
+### Inferences, unresolved questions and limits
+
+- The deploy workflow's generated config is the source of production vars, so omitting a var can switch a feature off. This was observed once. Any var the live app needs must be in that config.
+- Publication freshness remains unchecked, fund identity remains unverified, and alerts and monitoring stay disabled for every fund. The deployed cache keeps a one-hour retrieval TTL, so the first request after expiry fetches the feed.
+- The latest observation date shown on the live page was not supplied. The CI run's 2026-11-25 date is not evidence of what the page displayed.
+- Showing the six other Investment series is a separate reviewed UI change.
+
+## 2026-11-26 feed source change (historical; merged as PR #8)
 
 ### Observed facts
 
@@ -71,7 +92,7 @@ The complete original PR diff against main at 16daf175ab036ca604803dca65761a9e29
 - simplicity-store.mjs: per-date observations, 90-second refresh leases, fenced atomic replacement, one-hour retrieval TTL and 60-second failure backoff. Corrections replace observations; no historical revision audit trail exists.
 - simplicity-route.mjs: GET /api/v1/fund?series=..., gated by SIMPLICITY_READ_ONLY='true', origin checks and ACCOUNT_LIMIT. Requires D1; no in-memory/upstream bypass on database failure. Last-successful fallback is explicitly stale and limited to seven days since the last successful check.
 - worker/src/account-runtime.mjs: intercepts the fund route; existing account composition otherwise retained.
-- site/simplicity.html, simplicity.js and simplicity-view.mjs: read-only grouped fund choices, price chart and recent observations. Not linked from the stock dashboard. No personal positions or alerts.
+- site/simplicity.html, simplicity.js and simplicity-view.mjs: read-only grouped fund choices, price chart and recent observations. A "Simplicity funds" link now appears on the stock dashboard (owner screenshot, 2026-12-01); earlier text said it was not linked. No personal positions or alerts.
 - scripts/simplicity-diagnostics.mjs, simplicity-outcomes.mjs and the two Simplicity workflows: verification, public probes, isolated browser tests and readable results. This follow-up adds matching PR/main triggers while restricting repository-writing publishers to trusted main/feature pushes.
 
 ## Verified evidence
@@ -101,5 +122,6 @@ The ten downloaded feeds at that checkpoint are KiwiSaver High Growth, Growth, B
 3. Prepare dashboard navigation only as a separate reviewed change. Discover a genuinely non-production D1 target and deployment configuration before proposing preview work.
 4. Obtain explicit approval for resolved migration/deployment targets; apply 0005 only to the approved database, deploy approved preview and verify gating, persistence and failures.
 5. Resolve independent identity and publication-freshness policy before alert activation. Keep public prices separate from user-scoped financial data.
+6. 2026-12-01 update: the dashboard link, production deployment and read-only flag are now in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. Still open: record the live page's fund, price and as-of date, add the six other Investment series to the dropdown as a reviewed UI change, and keep identity and freshness policy as the gate before any alert work.
 
 The reviewed app deployment workflow is manual and pinned to a separate release; this PR is not deployment approval. No merge, deployment, migration, provider setup or notification action is authorised by the CI/docs follow-up.
