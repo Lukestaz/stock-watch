@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY'
+        description: 'Type DEPLOY stock-watch-app 3a6d379 ALERTS-OFF SIMPLICITY-READ-ONLY'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: ca948d28e35064861addcfec177d2284c17a870b
+      RELEASE_SHA: 3a6d379257ad7124dc523e8862024c18878cb561
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app ca948d2 ALERTS-OFF SIMPLICITY-READ-ONLY'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 3a6d379 ALERTS-OFF SIMPLICITY-READ-ONLY'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ca948d28e35064861addcfec177d2284c17a870b
+          ref: 3a6d379257ad7124dc523e8862024c18878cb561
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -149,5 +149,12 @@ jobs:
           const fund=await get('/api/v1/fund?series=simplicity:kiwisaver:high-growth');
           assert.notEqual(fund.status,404,'Simplicity fund route still disabled');
           assert.ok([200,503].includes(fund.status),'Unexpected fund route status '+fund.status);
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
+          const page=await get('/simplicity.js');
+          assert.ok(page.ok,'Simplicity page script unavailable');
+          const pageText=await page.text();
+          for(const slug of ['nz-share','nz-bond','nz-cash','hedged-global-share','unhedged-global-share','hedged-global-bond'])assert.ok(pageText.includes(slug),'Dropdown missing Investment series '+slug);
+          const cash=await get('/api/v1/fund?series=simplicity:investment:nz-cash');
+          assert.notEqual(cash.status,404,'NZ Cash fund route unavailable');
+          assert.ok([200,503].includes(cash.status),'Unexpected NZ Cash fund route status '+cash.status);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'; served simplicity.js lists the six added Investment series; NZ Cash fund route returned HTTP '+cash.status+'. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
           JS
