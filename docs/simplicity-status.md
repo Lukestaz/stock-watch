@@ -2,7 +2,7 @@
 
 Updated 2026-11-08 NZDT for PR #5: https://github.com/Lukestaz/stock-watch/pull/5. Source branch: feat/simplicity-fund-monitor. Last verified application checkpoint: b80f918f2e34b8b064802654b87d0f8536d9bee5. The subsequent CI/docs follow-up is not covered by those earlier results until its own checks complete.
 
-Updated 2026-12-08 NZDT (docs only, on `docs/status-3a6d379-deployed`): see the 2026-12-08 section below for the release pin (PR #17, merged as `3805bfe`) and the owner-reported deployment of `3a6d379`. The 2026-12-07 section below covers the stale monitor time, the price-request limits and PR #15 (merged as `3a6d379`); its "not deployed" statements are historical. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.
+Updated 2026-12-08 NZDT (docs only, on `docs/status-3a6d379-deployed`): see the 2026-12-08 section below for the release pin (PR #17, merged as `3805bfe`) and the owner-reported deployment of `3a6d379`, and the section after it for owner-reported live-page and feed-cache observations. The 2026-12-07 section below covers the stale monitor time, the price-request limits and PR #15 (merged as `3a6d379`); its "not deployed" statements are historical. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.
 
 Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in a later section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in that section. Checks for the commit that added this text have not been read. (This was true on 2026-11-26 and is superseded by the 2026-12-01 section.)
 
@@ -28,10 +28,60 @@ Merged: yes (`3805bfe`). Deployed and verified: reported by the owner, not indep
 
 ### Next steps
 
-1. Record the live page's fund, latest price and as-of date for at least two of the new series, and spot-check them against Simplicity's own published prices.
+1. Record the live page's fund, latest price and as-of date for at least two of the new series, and spot-check them against Simplicity's own published prices. (Partly done: owner-reported page values are in the next section; the spot-check against Simplicity's own page is still open.)
 2. Read the live build SHA from `/api/health`, or attach the deploy run number.
 3. Check whether the page's Monitor run time moved after the deploy.
 4. Settle the identity and freshness policy before any alert work.
+
+## 2026-12-08 live-page and feed-cache observations
+
+All values in this section are owner-reported pastes of the live Simplicity page in Stock Watch and of browser Network headers, taken on 2026-12-08 NZDT (NZDT is UTC+13; 2026-12-07 23:24:50 GMT is 12:24:50 NZDT on 2026-12-08). The assistant did not read the live page, the headers or the CSVs itself, and did not read the Simplicity site's download links.
+
+### Observed facts
+
+Live page values (price date is the latest observation shown):
+
+| Series | Price (NZD) | Price date | Retrieved (NZDT) | D1 cache state | Rows |
+|---|---|---|---|---|---|
+| Investment High Growth | 1.6483 | 3 Dec | not supplied | not supplied | 902 |
+| Investment Hedged Global Share, first view | 1.7462 | 3 Dec | 11:39:25 | cached | 904 |
+| Investment Hedged Global Share, later view | 1.7228 | 4 Dec | 12:40:01 | cached (as shown) | 905 |
+| Investment NZ Bond | 1.1863 | 4 Dec | 12:22:10 | refreshed | 2,175 |
+| Investment NZ Cash, first view | 1.1370 | 3 Dec | 11:33:43 | cached | 902 |
+| Investment NZ Cash, later view | 1.1371 | 4 Dec | 12:35:12 | refreshed | 903 |
+
+- High Growth showed "Source unverified". Investment NZ Share was reported by the owner as 4 Dec; its price and retrieval time were not supplied. Unhedged Global Share and Hedged Global Bond were not supplied.
+- NZ Cash CSV (owner-reported): 1 Dec 1.1367, 2 Dec 1.1368, 3 Dec 1.1370, 4 Dec 1.1371. On the page, 4 Dec is +0.0001 (+0.01%) on 3 Dec.
+- Hedged Global Share CSV tail, downloaded at about 12:36:42 NZDT: 1 Dec 1.7419, 2 Dec 1.7435, 3 Dec 1.7462, with no 4 Dec row. The page at 12:40:01 showed 4 Dec 1.7228, which is -0.0234 (-1.34%) on 3 Dec. The owner then reported that a further CSV download showed the 4 Dec row.
+- The owner downloaded the CSVs from the public Simplicity site's download links. Request URLs: `https://d1g0vrcwq8cgqg.cloudfront.net/unit-prices/invnzcash.csv` (remote address 65.8.136.127:443) and `https://d1g0vrcwq8cgqg.cloudfront.net/unit-prices/invhedgedglobalshare.csv` (65.8.136.211:443). Both GET requests returned 200.
+- Response headers common to the pasted responses: `cache-control: public, max-age=300, s-maxage=3600`; `content-encoding: br`; `content-type: text/csv; charset=utf-8`; `vary: Accept-Encoding`; `via` CloudFront; `x-amz-cf-pop: AKL53-P3`; `x-amzn-requestid` and `x-amzn-trace-id` present. `content-disposition` file names were `invnzcash_fund.csv` and `invhedgedglobalshare_fund.csv`. No `Last-Modified` or `ETag` header appeared.
+- Per-response headers:
+
+| File | `date` (GMT) | NZDT | `age` | `x-cache` |
+|---|---|---|---|---|
+| invnzcash.csv | Mon, 07 Dec 2026 23:24:50 | 12:24:50 | not shown | Miss from cloudfront |
+| invhedgedglobalshare.csv, download 1 | Mon, 07 Dec 2026 22:39:25 | 11:39:25 | 3437 | Hit from cloudfront |
+| invhedgedglobalshare.csv, download 2 | Mon, 07 Dec 2026 23:40:01 | 12:40:01 | 77 | Hit from cloudfront |
+
+- Code read at `3a6d379` earlier on 2026-12-08: the page's Refresh does not bypass the one-hour D1 retrieval TTL, and the worker stores `fetched_at` but not response headers. After the NZ Cash cache expired (about 12:33:43), the first request at 12:35:12 refetched and showed 4 Dec.
+
+### Inferences, unresolved questions and limits
+
+- The `date` header is when the CDN object was built, and a cache hit keeps that date. The Hedged Global Share copies dated 11:39:25 and 12:40:01 equal the worker's `fetched_at` values, so the worker's fetch and the browser downloads appear to have shared one CDN copy at that edge. This is inferred from matching timestamps.
+- For Hedged Global Share, 4 Dec was absent from the CDN copy built at 11:39:25 and present by the copy built at 12:40:01. Publication happened somewhere in that hour; the evidence does not narrow it. For NZ Cash, 4 Dec was present in the copy built at 12:24:50; the worker's 11:33:43 fetch showed 3 Dec, but the worker does not store response headers, so whether the feed lacked 4 Dec then or the fetch received an older CDN copy is unknown.
+- The CDN (`s-maxage=3600`) and the D1 TTL (one hour) stack, so the page could lag a published price by up to about two hours. This is an inference from the headers and code, not a measured lag.
+- Whether NZ funds publish before global funds is not established. One day of observations on a few series does not show a rule.
+- The NZ Cash `Miss` at 12:24:50, when the worker had fetched at 11:33:43, is unexplained. Possible causes (separate cache entry by encoding, eviction, a different edge) were not tested.
+- The `x-amzn-*` headers suggest the files are generated by an AWS-hosted service behind CloudFront. This is an inference.
+- The Hedged Global Share fall of 1.34% on 4 Dec is the largest move in the visible rows and was not checked. Compare it with Unhedged Global Share and Hedged Global Bond for the same date before treating it as a market move or a data error.
+- The file name pattern is consistent with the series mapping but is not independent identity verification. Fund identity stays unverified, publication freshness stays unchecked, and alerts stay disabled for every series. Download time and cache state do not establish publication freshness.
+
+### Proposed work (not implemented)
+
+- Store the response `Date`, `Age`, `x-cache` and any `ETag` or `Last-Modified` with each feed fetch, so first-seen times can be read from the app.
+- Record a first-seen time for each price date, so publication timing can be measured over several days.
+- Obtain the page values for High Growth, NZ Share, Unhedged Global Share and Hedged Global Bond (retrieval time and cache state), and spot-check prices against Simplicity's own page.
+- Decide whether the stacked CDN and D1 cache lifetimes need to appear in the freshness policy before any alert work.
 
 ## 2026-12-07 monitor time, price limits and fund list
 
