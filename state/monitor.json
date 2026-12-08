@@ -3,10 +3,10 @@
     "LUNR": {
       "armed": {
         "near": false,
-        "target": true
+        "target": false
       },
-      "history_day": "2026-12-05",
-      "last": "2026-12-05T00:52:00Z",
+      "history_day": "2026-12-08",
+      "last": "2026-12-08T02:38:00Z",
       "target_revision": 1,
       "target_value": "1E+1"
     },
@@ -15,8 +15,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-05",
-      "last": "2026-12-05T00:48:00Z",
+      "history_day": "2026-12-08",
+      "last": "2026-12-08T02:33:00Z",
       "target_revision": 1,
       "target_value": "15"
     },
@@ -25,8 +25,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-05",
-      "last": "2026-12-05T00:59:00Z",
+      "history_day": "2026-12-08",
+      "last": "2026-12-08T02:40:00Z",
       "target_revision": 1,
       "target_value": "4E+1"
     },
@@ -35,8 +35,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-05",
-      "last": "2026-12-05T00:59:00Z",
+      "history_day": "2026-12-08",
+      "last": "2026-12-08T02:40:00Z",
       "target_revision": 1,
       "target_value": "1E+2"
     }
@@ -191,6 +191,20 @@
       "attempts": {
         "email": 1,
         "whatsapp": 0
+      }
+    },
+    "LUNR-r1-target-2026-12-08T02:00:00Z": {
+      "symbol": "LUNR",
+      "kind": "target",
+      "target": 10,
+      "target_revision": 1,
+      "low": 9.84,
+      "time": "2026-12-08T02:00:00Z",
+      "email": "accepted",
+      "whatsapp": "accepted",
+      "attempts": {
+        "email": 1,
+        "whatsapp": 1
       }
     }
   }
