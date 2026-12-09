@@ -2,11 +2,90 @@
 
 Updated 2026-11-08 NZDT for PR #5: https://github.com/Lukestaz/stock-watch/pull/5. Source branch: feat/simplicity-fund-monitor. Last verified application checkpoint: b80f918f2e34b8b064802654b87d0f8536d9bee5. The subsequent CI/docs follow-up is not covered by those earlier results until its own checks complete.
 
-Updated 2026-12-08 NZDT (docs only, on `docs/price-429-and-monitor-snapshot`): see the 2026-12-07 section below for the stale monitor time, the price-request limits and PR #15, now merged as `3a6d379` but not deployed. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.
+Updated 2026-12-08 NZDT (docs only, on `docs/status-3a6d379-deployed`): see the 2026-12-08 section below for the release pin (PR #17, merged as `3805bfe`) and the owner-reported deployment of `3a6d379`, and the section after it for owner-reported live-page and feed-cache observations. The 2026-12-07 section below covers the stale monitor time, the price-request limits and PR #15 (merged as `3a6d379`); its "not deployed" statements are historical. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.
 
 Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 20529aa, PR #8) for the feed source change described in a later section. That branch is not merged, deployed or enabled. Check results for code head f33b0d5 and docs commit d98bca7 are recorded in that section. Checks for the commit that added this text have not been read. (This was true on 2026-11-26 and is superseded by the 2026-12-01 section.)
 
+## 2026-12-08 release pin and deployment of `3a6d379`
+
+### Observed facts
+
+- PR #17 (`release/pin-3a6d379`, head `a528472`) was squash-merged into main as `3805bfe` on 2026-12-08 NZDT. It changes only `.github/workflows/deploy-app.yml` (12 additions, 5 deletions). It moves the pin and confirmation text from `ca948d2` to `3a6d379257ad7124dc523e8862024c18878cb561`, and adds two post-deploy assertions: the served `/simplicity.js` lists the six added Investment slugs, and `/api/v1/fund?series=simplicity:investment:nz-cash` returns 200 or 503. No checks registered on the PR. Source: connector reads of the commit diff and PR, 2026-12-08.
+- The owner reported running "Deploy Stock Watch app" with the confirmation `DEPLOY stock-watch-app 3a6d379 ALERTS-OFF SIMPLICITY-READ-ONLY`. The pasted step summary says: deployed and verified `3a6d379257ad7124dc523e8862024c18878cb561` to stock-watch-app; verification, enrolment and schedule flags false; app cron empty; `SIMPLICITY_READ_ONLY` true; fund route HTTP 200; `simplicity.js` lists the six added Investment series; NZ Cash fund route HTTP 200; no migrations, provider-secret changes or email sends. The pasted predeployment record has `checkedAt` 2026-12-07T22:33:03Z (11:33 NZDT), `previousBuild` `ca948d28e35064861addcfec177d2284c17a870b`, `release` `3a6d379257ad7124dc523e8862024c18878cb561`, mode `account-preview`, database bound and ready. Source: owner-pasted text, 2026-12-08 11:37 NZDT. The run number and logs were not supplied or read.
+- An earlier owner paste at 11:36 NZDT carried a step summary naming `ca948d2` without the two new assertions' wording; the owner then corrected it ("my bad") with the `3a6d379` summary above. The earlier paste is not treated as evidence of any deployment.
+- The owner reported that the Simplicity page looks good with all the funds. The fund, price and as-of date shown were not supplied.
+
+### Inferences, unresolved questions and limits
+
+- `3a6d379` is probably live. The live `/api/health` build SHA was not independently read, because a fetch of the Worker's health URL failed from the assistant's tool on 2026-12-08.
+- The deploy should have replaced the baked `site/data.json`. Whether the page's Monitor run time updated was not checked.
+- The six new series show published unit prices only. Fund identity is unverified for all 16 series and freshness is unchecked. Alerts and monitoring stay disabled. The first run of the two new assertions is reported passing, but that comes from the step summary and not from logs.
+- The worker code is inferred to be unchanged between `ca948d2` and `3a6d379` (PRs #10 to #16 changed the deploy workflow, docs, `site/simplicity.js` and its spec, plus bot commits). A full diff was not read.
+
+### Deployment and activation state
+
+Merged: yes (`3805bfe`). Deployed and verified: reported by the owner, not independently confirmed. Enabled: the read-only fund route only. Alerts, enrolment, schedule and cron: off.
+
+### Next steps
+
+1. Record the live page's fund, latest price and as-of date for at least two of the new series, and spot-check them against Simplicity's own published prices. (Partly done: owner-reported page values are in the next section; the spot-check against Simplicity's own page is still open.)
+2. Read the live build SHA from `/api/health`, or attach the deploy run number.
+3. Check whether the page's Monitor run time moved after the deploy.
+4. Settle the identity and freshness policy before any alert work.
+
+## 2026-12-08 live-page and feed-cache observations
+
+All values in this section are owner-reported pastes of the live Simplicity page in Stock Watch and of browser Network headers, taken on 2026-12-08 NZDT (NZDT is UTC+13; 2026-12-07 23:24:50 GMT is 12:24:50 NZDT on 2026-12-08). The assistant did not read the live page, the headers or the CSVs itself, and did not read the Simplicity site's download links.
+
+### Observed facts
+
+Live page values (price date is the latest observation shown):
+
+| Series | Price (NZD) | Price date | Retrieved (NZDT) | D1 cache state | Rows |
+|---|---|---|---|---|---|
+| Investment High Growth | 1.6483 | 3 Dec | not supplied | not supplied | 902 |
+| Investment Hedged Global Share, first view | 1.7462 | 3 Dec | 11:39:25 | cached | 904 |
+| Investment Hedged Global Share, later view | 1.7228 | 4 Dec | 12:40:01 | cached (as shown) | 905 |
+| Investment NZ Bond | 1.1863 | 4 Dec | 12:22:10 | refreshed | 2,175 |
+| Investment NZ Cash, first view | 1.1370 | 3 Dec | 11:33:43 | cached | 902 |
+| Investment NZ Cash, later view | 1.1371 | 4 Dec | 12:35:12 | refreshed | 903 |
+
+- High Growth showed "Source unverified". Investment NZ Share was reported by the owner as 4 Dec; its price and retrieval time were not supplied. Unhedged Global Share and Hedged Global Bond were not supplied.
+- NZ Cash CSV (owner-reported): 1 Dec 1.1367, 2 Dec 1.1368, 3 Dec 1.1370, 4 Dec 1.1371. On the page, 4 Dec is +0.0001 (+0.01%) on 3 Dec.
+- Hedged Global Share CSV tail, downloaded at about 12:36:42 NZDT: 1 Dec 1.7419, 2 Dec 1.7435, 3 Dec 1.7462, with no 4 Dec row. The page at 12:40:01 showed 4 Dec 1.7228, which is -0.0234 (-1.34%) on 3 Dec. The owner then reported that a further CSV download showed the 4 Dec row.
+- The owner downloaded the CSVs from the public Simplicity site's download links. Request URLs: `https://d1g0vrcwq8cgqg.cloudfront.net/unit-prices/invnzcash.csv` (remote address 65.8.136.127:443) and `https://d1g0vrcwq8cgqg.cloudfront.net/unit-prices/invhedgedglobalshare.csv` (65.8.136.211:443). Both GET requests returned 200.
+- Response headers common to the pasted responses: `cache-control: public, max-age=300, s-maxage=3600`; `content-encoding: br`; `content-type: text/csv; charset=utf-8`; `vary: Accept-Encoding`; `via` CloudFront; `x-amz-cf-pop: AKL53-P3`; `x-amzn-requestid` and `x-amzn-trace-id` present. `content-disposition` file names were `invnzcash_fund.csv` and `invhedgedglobalshare_fund.csv`. No `Last-Modified` or `ETag` header appeared.
+- Per-response headers:
+
+| File | `date` (GMT) | NZDT | `age` | `x-cache` |
+|---|---|---|---|---|
+| invnzcash.csv | Mon, 07 Dec 2026 23:24:50 | 12:24:50 | not shown | Miss from cloudfront |
+| invhedgedglobalshare.csv, download 1 | Mon, 07 Dec 2026 22:39:25 | 11:39:25 | 3437 | Hit from cloudfront |
+| invhedgedglobalshare.csv, download 2 | Mon, 07 Dec 2026 23:40:01 | 12:40:01 | 77 | Hit from cloudfront |
+
+- Code read at `3a6d379` earlier on 2026-12-08: the page's Refresh does not bypass the one-hour D1 retrieval TTL, and the worker stores `fetched_at` but not response headers. After the NZ Cash cache expired (about 12:33:43), the first request at 12:35:12 refetched and showed 4 Dec.
+
+### Inferences, unresolved questions and limits
+
+- The `date` header is when the CDN object was built, and a cache hit keeps that date. The Hedged Global Share copies dated 11:39:25 and 12:40:01 equal the worker's `fetched_at` values, so the worker's fetch and the browser downloads appear to have shared one CDN copy at that edge. This is inferred from matching timestamps.
+- For Hedged Global Share, 4 Dec was absent from the CDN copy built at 11:39:25 and present by the copy built at 12:40:01. Publication happened somewhere in that hour; the evidence does not narrow it. For NZ Cash, 4 Dec was present in the copy built at 12:24:50; the worker's 11:33:43 fetch showed 3 Dec, but the worker does not store response headers, so whether the feed lacked 4 Dec then or the fetch received an older CDN copy is unknown.
+- The CDN (`s-maxage=3600`) and the D1 TTL (one hour) stack, so the page could lag a published price by up to about two hours. This is an inference from the headers and code, not a measured lag.
+- Whether NZ funds publish before global funds is not established. One day of observations on a few series does not show a rule.
+- The NZ Cash `Miss` at 12:24:50, when the worker had fetched at 11:33:43, is unexplained. Possible causes (separate cache entry by encoding, eviction, a different edge) were not tested.
+- The `x-amzn-*` headers suggest the files are generated by an AWS-hosted service behind CloudFront. This is an inference.
+- The Hedged Global Share fall of 1.34% on 4 Dec is the largest move in the visible rows and was not checked. Compare it with Unhedged Global Share and Hedged Global Bond for the same date before treating it as a market move or a data error.
+- The file name pattern is consistent with the series mapping but is not independent identity verification. Fund identity stays unverified, publication freshness stays unchecked, and alerts stay disabled for every series. Download time and cache state do not establish publication freshness.
+
+### Proposed work (not implemented)
+
+- Store the response `Date`, `Age`, `x-cache` and any `ETag` or `Last-Modified` with each feed fetch, so first-seen times can be read from the app.
+- Record a first-seen time for each price date, so publication timing can be measured over several days.
+- Obtain the page values for High Growth, NZ Share, Unhedged Global Share and Hedged Global Bond (retrieval time and cache state), and spot-check prices against Simplicity's own page.
+- Decide whether the stacked CDN and D1 cache lifetimes need to appear in the freshness policy before any alert work.
+
 ## 2026-12-07 monitor time, price limits and fund list
+
+Superseded in part by the 2026-12-08 section: PR #15 (`3a6d379`) is reported deployed. Statements below that it is not deployed describe the state on 2026-12-07 and early 2026-12-08.
 
 ### Observed facts
 
@@ -15,14 +94,14 @@ Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 205
 - Several monitor-message commits fall outside the workflow's cron window (weekdays 13:07 to 21:52 UTC), for example 2026-12-05T03:03:06Z (a Saturday). The reason was not checked.
 - Price requests on the deployed app go through `/api/v1/stock` on the app Worker, which forwards to the separate price Worker over a service binding. `ACCOUNT_LIMIT` is not applied on that path. The price Worker's repository configuration sets two 30-requests-per-60-seconds limits (per client and upstream); the page requests one symbol per call. This concerns the dashboard, not the Simplicity fund route, which has its own `ACCOUNT_LIMIT` check. Details are in `docs/friends-alerts-status.md`. Source: file reads through the connector, 2026-12-07; deployed Cloudflare limits were not inspected.
 - On main at `c185b91` the Simplicity page's dropdown listed 10 funds: six KiwiSaver and four Investment. The owner reported on 2026-12-07 that no more were showing on the live page, and asked for the other Investment series to be exposed.
-- PR #15 (`feat/simplicity-show-all-investment-series`) was squash-merged as `3a6d379` on 2026-12-07. It adds NZ Share, NZ Bond, NZ Cash, Hedged Global Share, Unhedged Global Share and Hedged Global Bond to the Investment dropdown (4 to 10 entries) and updates the browser spec (option count, exact series IDs, absence of Homes and Income, requests for two of the new series). It changes only `site/simplicity.js` (one line) and `tests/dashboard/simplicity.spec.mjs`. On main the dropdown therefore lists 16 funds: six KiwiSaver and ten Investment. The worker catalogue lists eleven Investment identities and `simplicity-feed-health.mjs` maps sixteen feed files; Investment Homes and Income has none and stays out. The change is not deployed.
+- PR #15 (`feat/simplicity-show-all-investment-series`) was squash-merged as `3a6d379` on 2026-12-07. It adds NZ Share, NZ Bond, NZ Cash, Hedged Global Share, Unhedged Global Share and Hedged Global Bond to the Investment dropdown (4 to 10 entries) and updates the browser spec (option count, exact series IDs, absence of Homes and Income, requests for two of the new series). It changes only `site/simplicity.js` (one line) and `tests/dashboard/simplicity.spec.mjs`. On main the dropdown therefore lists 16 funds: six KiwiSaver and ten Investment. The worker catalogue lists eleven Investment identities and `simplicity-feed-health.mjs` maps sixteen feed files; Investment Homes and Income has none and stays out. At the time of that observation the change was not deployed; see the 2026-12-08 section.
 - CI evidence for `3a6d379`, read from `ci-results` on 2026-12-08 NZDT (`testedCommit` and `sourceSha` matched `3a6d379`): the Simplicity browser job, run 47799508093 (number 15, attempt 1), passed 42 of 42 (21 in desktop Chromium and 21 in mobile WebKit; zero failed, flaky or skipped). The Simplicity verification job, run 47799507783 (number 43, attempt 1), recorded 2026-12-07T10:23:31Z, passed: Simplicity tests 82 of 82, account tests 299 of 299, UI syntax check, and all 16 feed series at HTTP 200 and parsed with an as-of date of 2026-12-03. The record states `deployed`, `remoteMigrationApplied` and `alertsActivated` all false. Before the merge, the PR head `572f7f6` had seven completed check runs with none failed (logs not read).
 
 ### Inferences, unresolved questions and limits
 
-- The deploy workflow is pinned to `ca948d2`, so merging PR #15 does not change production. Showing the six series live needs a separate reviewed release pin (new pinned SHA and confirmation text) and its own approval. Not started. Such a redeploy would also replace the baked `data.json` with a newer one.
+- The deploy workflow was pinned to `ca948d2`, so merging PR #15 did not change production. Showing the six series live needed a separate reviewed release pin (new pinned SHA and confirmation text) and its own approval; that was done in PR #17 (see the 2026-12-08 section). Such a redeploy also replaces the baked `data.json` with a newer one.
 - Exposing the series shows published unit prices only. Fund identity stays unverified, publication freshness stays unchecked, and alerts and monitoring stay disabled for every fund. KiwiSaver and Investment keep distinct series IDs.
-- The live Worker has not been observed serving these six series. The CI feed record shows all sixteen files parsing, which is a check from a CI runner and not a response from the deployed Worker. The as-of date of 2026-12-03 is the latest observation, not an expected publication date, so freshness is unchecked.
+- As of 2026-12-07 the live Worker had not been observed serving these six series. The CI feed record shows all sixteen files parsing, which is a check from a CI runner and not a response from the deployed Worker. The as-of date of 2026-12-03 is the latest observation, not an expected publication date, so freshness is unchecked.
 - The browser tests use synthetic responses, so they show the page's behaviour for these series, not that the live API returns them.
 
 ## 2026-12-01 deployment and restoration
@@ -42,7 +121,7 @@ Updated 2026-11-26 NZDT on branch fix/simplicity-cloudfront-feeds (from main 205
 - The deploy workflow's generated config is the source of production vars, so omitting a var can switch a feature off. This was observed once. Any var the live app needs must be in that config.
 - Publication freshness remains unchecked, fund identity remains unverified, and alerts and monitoring stay disabled for every fund. The deployed cache keeps a one-hour retrieval TTL, so the first request after expiry fetches the feed.
 - The latest observation date shown on the live page was not supplied. The CI run's 2026-11-25 date is not evidence of what the page displayed.
-- Showing the six other Investment series was a separate reviewed UI change: PR #15, merged as `3a6d379` and not deployed (see the 2026-12-07 section).
+- Showing the six other Investment series was a separate reviewed UI change: PR #15, merged as `3a6d379` (see the 2026-12-07 and 2026-12-08 sections).
 
 ## 2026-11-26 feed source change (historical; merged as PR #8)
 
@@ -111,7 +190,7 @@ The complete original PR diff against main at 16daf175ab036ca604803dca65761a9e29
 - simplicity-store.mjs: per-date observations, 90-second refresh leases, fenced atomic replacement, one-hour retrieval TTL and 60-second failure backoff. Corrections replace observations; no historical revision audit trail exists.
 - simplicity-route.mjs: GET /api/v1/fund?series=..., gated by SIMPLICITY_READ_ONLY='true', origin checks and ACCOUNT_LIMIT. Requires D1; no in-memory/upstream bypass on database failure. Last-successful fallback is explicitly stale and limited to seven days since the last successful check.
 - worker/src/account-runtime.mjs: intercepts the fund route; existing account composition otherwise retained.
-- site/simplicity.html, simplicity.js and simplicity-view.mjs: read-only grouped fund choices (sixteen on main since `3a6d379`; ten on the deployed build), price chart and recent observations. A "Simplicity funds" link now appears on the stock dashboard (owner screenshot, 2026-12-01); earlier text said it was not linked. No personal positions or alerts.
+- site/simplicity.html, simplicity.js and simplicity-view.mjs: read-only grouped fund choices (sixteen on main since `3a6d379`, and on the deployed build per the owner's 2026-12-08 report), price chart and recent observations. A "Simplicity funds" link now appears on the stock dashboard (owner screenshot, 2026-12-01); earlier text said it was not linked. No personal positions or alerts.
 - scripts/simplicity-diagnostics.mjs, simplicity-outcomes.mjs and the two Simplicity workflows: verification, public probes, isolated browser tests and readable results. This follow-up adds matching PR/main triggers while restricting repository-writing publishers to trusted main/feature pushes.
 
 ## Verified evidence
@@ -141,6 +220,6 @@ The ten downloaded feeds at that checkpoint are KiwiSaver High Growth, Growth, B
 3. Prepare dashboard navigation only as a separate reviewed change. Discover a genuinely non-production D1 target and deployment configuration before proposing preview work.
 4. Obtain explicit approval for resolved migration/deployment targets; apply 0005 only to the approved database, deploy approved preview and verify gating, persistence and failures.
 5. Resolve independent identity and publication-freshness policy before alert activation. Keep public prices separate from user-scoped financial data.
-6. 2026-12-08 update: the dashboard link, production deployment and read-only flag are in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. PR #15 (six more Investment series in the dropdown) is merged as `3a6d379` with its post-merge CI records recorded above, but it is not deployed. Still open: record the live page's fund, price and as-of date; decide whether to draft a separate release pin so the new series appear live (not started, needs its own approval); and keep identity and freshness policy as the gate before any alert work.
+6. 2026-12-08 update: the dashboard link, production deployment and read-only flag are in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. PR #15 (six more Investment series in the dropdown) is merged as `3a6d379`; the release pin was done in PR #17 (`3805bfe`) and the owner reported the deployment (see the 2026-12-08 section). Still open: record the live page's fund, price and as-of date; read the live build SHA; and keep identity and freshness policy as the gate before any alert work.
 
 The reviewed app deployment workflow is manual and pinned to a separate release; this PR is not deployment approval. No merge, deployment, migration, provider setup or notification action is authorised by the CI/docs follow-up.
