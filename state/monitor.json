@@ -5,8 +5,8 @@
         "near": false,
         "target": false
       },
-      "history_day": "2026-12-10",
-      "last": "2026-12-10T03:47:00Z",
+      "history_day": "2026-12-11",
+      "last": "2026-12-11T06:11:00Z",
       "target_revision": 1,
       "target_value": "1E+1"
     },
@@ -15,8 +15,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-10",
-      "last": "2026-12-10T00:12:00Z",
+      "history_day": "2026-12-11",
+      "last": "2026-12-11T06:16:00Z",
       "target_revision": 1,
       "target_value": "15"
     },
@@ -25,8 +25,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-10",
-      "last": "2026-12-10T03:48:00Z",
+      "history_day": "2026-12-11",
+      "last": "2026-12-11T06:14:00Z",
       "target_revision": 1,
       "target_value": "4E+1"
     },
@@ -35,8 +35,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-10",
-      "last": "2026-12-10T03:48:00Z",
+      "history_day": "2026-12-11",
+      "last": "2026-12-11T06:16:00Z",
       "target_revision": 1,
       "target_value": "1E+2"
     }
@@ -214,6 +214,20 @@
       "target_revision": 1,
       "low": 10,
       "time": "2026-12-10T03:06:00Z",
+      "email": "accepted",
+      "whatsapp": "accepted",
+      "attempts": {
+        "email": 1,
+        "whatsapp": 1
+      }
+    },
+    "LUNR-r1-target-2026-12-11T05:33:00Z": {
+      "symbol": "LUNR",
+      "kind": "target",
+      "target": 10,
+      "target_revision": 1,
+      "low": 9.67,
+      "time": "2026-12-11T05:33:00Z",
       "email": "accepted",
       "whatsapp": "accepted",
       "attempts": {
