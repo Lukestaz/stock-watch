@@ -1,6 +1,6 @@
 # Account-scoped price alerts: design proposal
 
-Status: proposal only, with owner decisions on schedule, limits, sender and WhatsApp provider recorded below. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime, module and test files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret, cron registration or notification change is made or authorised by this document. Accepting a decision here is not approval to implement or activate it.
+Status: proposal only, with owner decisions on schedule, limits, sender, WhatsApp provider and plan recorded below. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime, module and test files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret, cron registration or notification change is made or authorised by this document. Accepting a decision here is not approval to implement or activate it.
 
 ## Purpose and decisions
 
@@ -9,7 +9,7 @@ Signed-in account watchlist targets should be able to produce price alerts. Owne
 - Email first.
 - Friends may be recipients, so the design must be multi-account.
 - WhatsApp is an optional per-account enrolment, added after the email path works.
-- Schedule, limits, sender, WhatsApp provider and credential storage: see "Accepted decisions" below.
+- Schedule, limits, sender, WhatsApp provider, credential storage and plan: see "Accepted decisions" below.
 
 ## Trigger and observed facts
 
@@ -63,7 +63,7 @@ The two test files read exercise the behaviour recorded above against fakes and 
 - **Schedule and market source.** The disabled source never fetches. The Alpaca source asks for one bounded delayed SIP one-minute window, keeps only valid in-range bars, refuses redirects, and fails closed on provider errors, pagination and oversized responses. The schedule fetches once per symbol, evaluates bars in time order, then dispatches and cleans up. A market failure creates no new events while previously eligible deliveries may still dispatch. The symbol cap runs cleanup without evaluation or dispatch. With flags off the runtime keeps the old site routing and never loads friends code, and a failed friends initialisation leaves the old site working. Missing schema prevents socket setup and enrolment. With real SQL, two subscribed accounts on one symbol produce one fetch, and accounts with changed consent or target revision are excluded.
 - **Dispatch.** A disabled dispatcher touches nothing. Two accounts receive distinct addressed alerts and outcomes persist. Concurrent workers cannot send the same delivery twice. Opt-out, a changed destination, or a changed consent revision after claim blocks the send. A claim cannot authorise handoff twice. An expired pre-send lease is reclaimable, and an expired post-handoff lease becomes `outcome_unknown` and is never requeued. A budget-denied account does not block another. Provider exceptions record an unknown outcome without retry, and explicit pre-send failures stop after 3 attempts. A fake SMTP socket to `smtp.gmail.com` shows the concrete protocol sending only to account-bound recipients, and the verification SMTP purpose cannot send price alerts. A failure to record an accepted outcome is not automatically resent.
 - **Not covered by the two files read.** The 60 second Alpaca margin, the accepted cron cadence and gap behaviour, per-run CPU and D1 cost, real provider behaviour, and WhatsApp. The other test files were listed but not read.
-- **CI status.** PR #22 has no check runs (0 returned), as expected for a docs-only change. The repository has many test workflows, including friends dispatch and complete-flow tests, but their triggers were not read, and no CI result for the latest main commit was retrieved with the available tools. Whether they passed on the commit that would be deployed is unknown.
+- **CI status.** PR #22 had no check runs (0 returned), as expected for a docs-only change. The repository has many test workflows, including friends dispatch and complete-flow tests, but their triggers were not read, and no CI result for the latest main commit was retrieved with the available tools. Whether they passed on the commit that would be deployed is unknown.
 
 ## Accepted decisions
 
@@ -81,6 +81,7 @@ Accepted by the owner on 2026-12-17 NZDT unless a row says otherwise. Each is a 
 | WhatsApp provider for other users | CallMeBot, with guided enrolment where each user obtains their own key | See the WhatsApp section. The provider describes its free API as for personal use only, which is a stated risk for friends' use. |
 | WhatsApp credential storage | Each user's key stored as authenticated ciphertext in a dedicated D1 table, with the master key held as a Worker secret; `provider_binding_ref` holds only an opaque reference | See the credential storage design. Cloudflare Secrets Store is not used because it is one store per account with a small secret count and values cannot be read back. |
 | Alpaca feed | Stay on the SIP feed, and add a 60 second margin so requests end 16 minutes before now instead of 15. Delegated to the assistant's judgement by the owner | The free Basic plan can read SIP bars older than 15 minutes. A request ending exactly at the edge can be rejected because of clock differences. The margin shortens each bar's evaluable window from 45 to 44 minutes, which the 15 minute cadence covers. This is a code change for a later release; it is not made here. |
+| Cloudflare plan | The account is on the Free plan (owner-reported 2026-12-17; not verified against the account). Measure the job on Free in staging before deciding whether to move to Workers Paid | The owner chose to measure first. See the measurement plan. |
 
 Sources for the basis, retrieved 2026-12-17 and not verified against account settings: Cloudflare Workers limits (https://developers.cloudflare.com/workers/platform/limits/), Cloudflare Secrets Store (https://developers.cloudflare.com/secrets-store/integrations/workers/), Cloudflare D1 data security (https://developers.cloudflare.com/d1/reference/data-security/) and Alpaca market data plans (https://docs.alpaca.markets/us/docs/about-market-data-api).
 
@@ -90,9 +91,26 @@ Notes behind these decisions:
 - **Alpaca.** The Basic plan lists 200 historical calls a minute and restricts the latest 15 minutes of SIP data, so one call per symbol per run is well inside the limit. Alpaca staff have described "subscription does not permit querying recent SIP data" errors when requests sit right at the 15 minute edge (https://forum.alpaca.markets/t/historical-data-api/15092). The free IEX feed covers a single exchange, so its minute lows are less suited to target checks.
 - **Gmail.** Published personal-account SMTP limits are inconsistent: Google community guidance says 100 a day via SMTP or API (https://support.google.com/mail/thread/316261441/email-sender-guidelines-personal-gmail-accounts-google-workspace-accounts?hl=en), and other sources say 500. A 50 a day alert budget fits under both.
 
+## Free-plan measurement plan (proposed)
+
+Question: does the accepted job fit Cloudflare Free limits at 20 symbols and a 15 minute cadence? The limits listed at https://developers.cloudflare.com/workers/platform/limits/ for Free are 10 ms of CPU per cron invocation, 50 external subrequests and 1,000 subrequests to Cloudflare services per invocation, and 5 Cron Triggers per account. CPU time counts active code execution only; time spent waiting on fetches or D1 does not count. A Worker that exceeds the CPU limit ends with an "exceeded CPU" outcome (error 1102 for requests), and CPU time per invocation is shown in Workers Logs and the Worker's metrics (https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1102/).
+
+Hypothesis, not a finding. Each new bar costs one D1 batch call, and after the first run about 15 new bars per symbol arrive per 15 minute run. At 20 symbols that is on the order of 300 D1 calls per run, plus one Alpaca fetch per symbol, one TLS SMTP connection when a send occurs, and dispatch queries. The D1 call count looks inside the 1,000 limit and the external fetch count (20) inside the 50 limit, but whether CPU stays under 10 ms is unknown. The per-call CPU cost has not been measured.
+
+Stages (each needs its own approval, and none is started):
+
+1. **Call-count harness (local, no provider).** In a separate code PR with tests, count fetches, D1 calls and statements per run at 20 symbols with 15 new bars each, using the existing fake fixtures. This gives counts, not CPU.
+2. **Staging deployment on Free.** Use the existing staging build helper (`scripts/build-friends-staging.py`, which refuses production identifiers) with separate staging resources: origin, Google client, D1 database, Worker and rate-limit namespace. The staging cron counts toward the account's 5 Cron Triggers. Provider secrets are set by the owner in Cloudflare and are never pasted into chat or the repository.
+3. **Staged run.** Two owner-controlled test accounts, at most 20 symbols, targets set so that both quiet runs and event-producing runs occur, and alert emails addressed only to the owner's own test addresses. No friend receives anything. Run through at least five trading days.
+4. **Record.** For each run: CPU time, wall time, outcome (including any exceeded-CPU outcome), external subrequests, D1 calls, events and deliveries, and the Alpaca and Gmail responses by category. The dashboard's cron event history is reported to keep only the latest 100 invocations, so results must be copied out regularly.
+
+Proposed acceptance criteria, to be confirmed by the owner before the run: no exceeded-CPU outcome in the observation period, including a deliberately event-heavy day; CPU time comfortably under the 10 ms limit at the highest observed percentile; external subrequests no more than 40 of 50; D1 calls no more than 800 of 1,000. Free-plan D1 daily row and storage limits have not been researched and must be checked before the run.
+
+If the job does not fit, the options are (each needs its own design and approval): (a) reduce D1 work, for example by pre-filtering bars against the active targets so that only bars that can create an event or re-arm a monitor reach the store, which changes the schedule code and needs new tests and a check that no event or re-arm is missed; (b) lower the symbol cap; (c) move to Workers Paid, which the Cloudflare limits page lists with a much higher CPU allowance for sub-hourly crons. Changing the cadence does not reduce per-bar calls, because every bar is still evaluated.
+
 ## Not yet decided
 
-- **Cloudflare plan.** The free plan lists 10 ms of CPU per cron invocation and 50 external subrequests; Workers Paid lists 30 seconds of CPU for sub-hourly crons and 10,000 subrequests. Workers Paid is $5 a month. The account's current plan has not been stated. Per-bar D1 batches and a TLS SMTP connection suggest the free CPU limit may be too tight, but this is an inference from the code and has not been measured. The cadence and cap above are accepted conditionally: activation needs a plan whose measured limits fit a staged run.
+- Acceptance criteria for the measurement, and whether to run stage 1 before staging.
 - WhatsApp message budgets and rate limits, which depend on CallMeBot's undocumented capacity.
 - Whether CallMeBot remains acceptable once friends use it, given its personal-use statement and bot capacity.
 - Review of the credential encryption design before any code is written.
@@ -146,7 +164,7 @@ A provider swap may require destination re-verification; targets and preferences
 ## Phased plan (each phase needs its own approval)
 
 1. Done as read-only steps on 2026-12-17: runtime composition, the alert store, dispatcher and outbox modules, and two test files are recorded above. Still to do: read the remaining test files and the workflow triggers, obtain CI results for the commit that would be deployed, and record them with that commit.
-2. Close the remaining email gates from `docs/friends-alerts-status.md`: confirm the Cloudflare plan, staging resources, Worker secrets and bindings (including the owner's Gmail app password), a staged two-account journey that measures CPU, wall time and D1 calls per run, registration of the accepted cron, then explicit approval of exact production flags and deployment.
+2. Measure on Free in staging as described in the measurement plan, then close the remaining email gates from `docs/friends-alerts-status.md`: staging resources, Worker secrets and bindings (including the owner's Gmail app password), a staged two-account journey, then explicit approval of exact production flags, the accepted cron and deployment. A plan change to Workers Paid is decided from the measurement results.
 3. Verify real email delivery after activation, using an approved single test only.
 4. Review the credential storage design, then design the WhatsApp adapter, verification message, consent UI and budgets. The Alpaca 60 second margin can ship in an earlier code PR with a test for it.
 5. Stage and test WhatsApp separately, including checks that no plaintext key appears in responses, logs or snapshots, then approve and enable it per environment. No message is sent to any friend without that friend's own enrolment request.
@@ -154,9 +172,10 @@ A provider swap may require destination re-verification; targets and preferences
 
 ## Open questions
 
-- Which Cloudflare plan is the Worker on, and do measured limits fit a staged run at the accepted cadence?
+- Does the job fit Free limits in a staged run, and what acceptance criteria apply?
 - Does the production Worker have the Gmail and Alpaca bindings, and is the app cron still empty? The repository's deploy workflow sets neither, so this must be read from the deployed configuration or reported by the owner.
 - Did the test workflows pass on the commit that would be deployed? Their triggers and results were not read.
+- What are Free-plan D1 limits for the staged run?
 - Is CallMeBot's free API acceptable for friends, and what capacity and rate limits apply?
 - Should WhatsApp near alerts stay email-only?
 - Retention policy for account events and outbox history is undefined here.
