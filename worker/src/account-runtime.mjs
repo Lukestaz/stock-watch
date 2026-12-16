@@ -1,11 +1,13 @@
 import {createAccountApp} from './account-composition.mjs';
 import {createSimplicityRoute} from './simplicity-route.mjs';
+import {createSimplicityBulkRoute} from './simplicity-bulk.mjs';
 
 // Configuration comes only from deployment bindings, never request input.
 export function createAccountWorker({compose = createAccountApp,
   friendsLoader = () => import('./account-friends-runtime.mjs'),
   fetcher = (input, init) => globalThis.fetch(input, init), clock,
-  fund = createSimplicityRoute(), publicFund = createSimplicityRoute({open: true})} = {}) {
+  fund = createSimplicityRoute(), publicFund = createSimplicityRoute({open: true}),
+  bulkFund = createSimplicityBulkRoute()} = {}) {
   const apps = new WeakMap(), friends = new WeakMap();
   const getFriends = async env => {
     if (env.ACCOUNTS_ENABLED !== 'true' || env.FRIENDS_ALERTS_ENABLED !== 'true') return null;
@@ -20,6 +22,7 @@ export function createAccountWorker({compose = createAccountApp,
       const path = new URL(request.url).pathname;
       if (path === '/api/v1/fund') return fund(request, env);
       if (path === '/api/public/v1/fund') return publicFund(request, env);
+      if (path === '/api/public/v1/funds') return bulkFund(request, env);
       if (['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'].includes(path)) {
         const service = await getFriends(env);
         return service?.ready ? service.fetch(request) : Response.json({error:'Friends alerts unavailable'}, {status:503, headers:{'Cache-Control':'no-store'}});
