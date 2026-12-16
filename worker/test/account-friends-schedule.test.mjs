@@ -13,6 +13,10 @@ test('Alpaca source requests one bounded delayed SIP window and normalizes valid
  let seen;const s=createAlpacaObservationSource({enabled:true,key:'fake-key',secret:'fake-secret',fetcher:async(url,options)=>{seen={url:new URL(url),options};return Response.json({bars:[bar(1000060),bar(1000000),bar(1001250),bar(1000061,true),bar(999000)]});}});
  const result=await s.bars({symbol:'ABC',after:1000000,now:1001260});assert.deepEqual(Array.from(result,r=>r.observedAt),[1000060]);assert.equal(seen.url.hostname,'data.alpaca.markets');assert.equal(seen.url.searchParams.get('feed'),'sip');assert.equal(seen.url.searchParams.get('timeframe'),'1Min');assert.equal(seen.options.redirect,'error');assert.equal(seen.options.headers['APCA-API-KEY-ID'],'fake-key');
 });
+test('Alpaca request ends 960 s before now and excludes bars younger than that',async()=>{
+ let seen;const s=createAlpacaObservationSource({enabled:true,key:'fake-key',secret:'fake-secret',fetcher:async url=>{seen=new URL(url);return Response.json({bars:[bar(1000330),bar(1000300),bar(1000200)]});}});
+ const result=await s.bars({symbol:'ABC',after:1000000,now:1001260});assert.equal(seen.searchParams.get('end'),new Date(1000300*1000).toISOString());assert.deepEqual(Array.from(result,r=>r.observedAt),[1000200,1000300]);
+});
 test('no source fetch is made before a post-consent delayed bar can exist',async()=>{let calls=0;const s=createAlpacaObservationSource({enabled:true,key:'fake',secret:'fake',fetcher:()=>calls++});assert.equal((await s.bars({symbol:'ABC',after:1001200,now:1001260})).length,0);assert.equal(calls,0);});
 test('provider failures, pagination and oversized responses fail closed',async()=>{
  for(const response of [new Response('private details',{status:500}),Response.json({bars:[],next_page_token:'more'}),new Response('x'.repeat(262145))]){
