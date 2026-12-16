@@ -1,6 +1,6 @@
 # Simplicity public read API
 
-Status at 2026-12-16 NZDT: merged to main (PR #19, squash `ef74f96`), deploy pin merged (PR #20, squash `491eae4`), and deployed per an owner-pasted job summary. The deployment was not independently verified by the assistant. Alerts, monitoring and the friends flags remain off.
+Status at 2026-12-17 NZDT: merged to main (PR #19, squash `ef74f96`), deploy pin merged (PR #20, squash `491eae4`), deployed per an owner-pasted job summary, and one live response read by the owner and pasted (see below). The assistant has not read the live route itself. Alerts, monitoring and the friends flags remain off.
 
 ## Decision (owner, 2026-12-15 NZDT)
 
@@ -28,7 +28,19 @@ Open access: an unauthenticated, read-only endpoint so other projects (for examp
 
 The owner pasted this job summary on 2026-12-16 at about 22:32 NZDT: deployed and verified `ef74f96ee94c3d27aef39d75c494f7678d26d870` to stock-watch-app; existing migrated D1 retained; verification, enrolment and schedule flags false; app cron empty; SIMPLICITY_READ_ONLY true; fund route HTTP 200; served simplicity.js lists the six added Investment series; NZ Cash fund route HTTP 200; public fund route HTTP 200 with CORS and preflight 204; no migrations, provider-secret changes or email sends.
 
-Not read: the run number, run ID and job logs. The assistant's fetch of the Worker, including /api/health, failed, so the live build SHA and public route response were not independently read. The new post-deploy assertions had not run before this deployment.
+Not read: the run number, run ID and job logs. The assistant's fetch of the Worker, including /api/health, failed, so the live build SHA was not independently read.
+
+### Live response (owner-pasted, 2026-12-17 06:33 NZDT)
+
+The owner reported a successful response for `series=simplicity:kiwisaver:high-growth`. The pasted text was cut off inside `history`. What it shows: schemaVersion 1; currency NZD; downloadStatus passed; 909 rows; firstDate 2023-05-02 (price 1); asOfDate 2026-12-14; price 1.5974; fetchedAt 2026-12-16T17:33:27.650Z (06:33 NZDT on 2026-12-17); expectedAsOfDate null; freshness unchecked; benchmarkChecks empty; identityVerified false; alertEligible false.
+
+Not seen: the `cache` and `notice` objects, the response headers, and any of the other 15 series. The latest observation date is three days before the retrieval date; with no publication schedule established, this is recorded as an observation, not as staleness.
+
+## Proposed, not implemented: bulk route
+
+GET /api/public/v1/funds?days=30 would return the last N calendar days (NZ date, applied to asOfDate; default 30, capped) for all 16 series in one response, each with its own identity, snapshot, status (ok, stale or unavailable) and cache state, so one failing series does not fail the response. One limiter hit per request under a separate key. Same CORS, caching and notice rules.
+
+Open decision (owner): read D1 only and flag series older than the one-hour TTL as stale (proposed default, no upstream fetches in the request), or refresh stale series with bounded concurrency (more code and tests; risk of slow responses, subrequest limits and a burst on the upstream host). No code, branch or test exists for this.
 
 ## Not established
 
@@ -36,12 +48,12 @@ Not read: the run number, run ID and job logs. The assistant's fetch of the Work
 - Fund identity is unverified for all 16 series and freshness is unchecked unless an expected date is supplied.
 - Abuse patterns, edge caching behaviour and the effect of public traffic on the dashboard's rate limit are unobserved.
 - The CloudFront feed host is a CDN identifier and could change.
-- docs/simplicity-status.md has not yet been updated to link this note.
+- docs/simplicity-status.md does not yet link this note. The connector cuts that file off at about 30 KB (it is about 33 KB), so it cannot be rewritten safely through it; the link needs adding by a tool that can edit part of a file.
 
 ## Next steps
 
-1. Read the deploy run (number, ID, logs) and a live /api/health response, and record them.
-2. Read the `ci-results` record for `ef74f96` for the Simplicity test counts.
-3. Decide the redistribution question and whether the public route needs its own rate-limit binding.
-4. Update docs/simplicity-status.md with this state and a link.
-5. Add the Perplex project instructions only after a successful live read.
+1. Add a link to this note from docs/simplicity-status.md.
+2. Read the deploy run (number, ID, logs) and a live /api/health response, and record them.
+3. Read the `ci-results` record for `ef74f96` for the Simplicity test counts.
+4. Decide the redistribution question and whether the public route needs its own rate-limit binding.
+5. Decide the bulk route's refresh behaviour, then implement it as a separate small PR.
