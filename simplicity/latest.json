@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "scope": "simplicity-verification-job",
   "repository": "Lukestaz/stock-watch",
-  "sourceSha": "4d7c46500a7f7db7fdaa4802b281e34e1626ec53",
+  "sourceSha": "0738ddbeb3279ed84c79a792e08927401a360508",
   "sourceRef": "refs/heads/main",
-  "runId": "49865785060",
-  "runNumber": "47",
+  "runId": "49868578879",
+  "runNumber": "49",
   "runAttempt": "1",
-  "recordedAt": "2026-12-16T17:59:10.046Z",
+  "recordedAt": "2026-12-16T18:12:13.314Z",
   "jobResult": "success",
   "checks": {
     "simplicity": {
       "schemaVersion": 1,
       "name": "simplicity",
-      "startedAt": "2026-12-16T17:58:23.034Z",
-      "completedAt": "2026-12-16T17:58:24.982Z",
+      "startedAt": "2026-12-16T18:11:31.058Z",
+      "completedAt": "2026-12-16T18:11:33.813Z",
       "processExitCode": 0,
       "status": "passed",
       "counts": {
@@ -28,13 +28,13 @@
     "accounts": {
       "schemaVersion": 1,
       "name": "accounts",
-      "startedAt": "2026-12-16T17:58:25.031Z",
-      "completedAt": "2026-12-16T17:58:45.129Z",
+      "startedAt": "2026-12-16T18:11:33.882Z",
+      "completedAt": "2026-12-16T18:11:59.646Z",
       "processExitCode": 0,
       "status": "passed",
       "counts": {
-        "tests": 299,
-        "pass": 299,
+        "tests": 300,
+        "pass": 300,
         "fail": 0,
         "cancelled": 0,
         "skipped": 0
@@ -43,16 +43,16 @@
     "ui": {
       "schemaVersion": 1,
       "name": "ui",
-      "startedAt": "2026-12-16T17:58:45.189Z",
-      "completedAt": "2026-12-16T17:58:45.211Z",
+      "startedAt": "2026-12-16T18:11:59.742Z",
+      "completedAt": "2026-12-16T18:11:59.778Z",
       "processExitCode": 0,
       "status": "passed"
     },
     "feeds": {
       "schemaVersion": 1,
       "name": "feeds",
-      "startedAt": "2026-12-16T17:58:45.245Z",
-      "completedAt": "2026-12-16T17:58:58.090Z",
+      "startedAt": "2026-12-16T18:11:59.822Z",
+      "completedAt": "2026-12-16T18:12:00.381Z",
       "processExitCode": 0,
       "status": "passed",
       "feeds": [
@@ -159,5 +159,5 @@
   "deployed": false,
   "remoteMigrationApplied": false,
   "alertsActivated": false,
-  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/49865785060"
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/49868578879"
 }
