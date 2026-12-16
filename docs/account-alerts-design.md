@@ -1,6 +1,6 @@
 # Account-scoped price alerts: design proposal
 
-Status: proposal only. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks". Drafted 2026-12-17 NZDT against main at `491eae4`. No code, migration, flag, secret or notification change is made or authorised by this document.
+Status: proposal only. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret or notification change is made or authorised by this document.
 
 ## Purpose and decisions
 
@@ -26,11 +26,22 @@ Per `docs/friends-alerts-status.md` (checkpoint 2026-12-08, written when main wa
 - A scheduled handler and delayed market source behind default-off flags, and an account-panel UI that mounts only when `/api/health` reports `friendsAlerts.verificationReady === true`.
 - Alert rules matching the legacy monitor: target means low <= target, near means target < low <= 1.05 x target, and re-arming on closes above 1.02 x target (target) and 1.07 x target (near) (`scripts/alert_rules.py`, `worker/ACCOUNT_ALERT_PRODUCER.md`).
 
-Conflict to resolve: `worker/ACCOUNT_ALERT_PRODUCER.md` (copied from PR #4) says there is no dispatcher, formatter, quota reservation or SMTP price-alert sender. The status document says its governs where they conflict, and describes the outbox, rechecks and transport as implemented. Which parts are actually composed in `worker/src/account-runtime.mjs` has not been verified for this proposal.
+`worker/ACCOUNT_ALERT_PRODUCER.md` (copied from PR #4) says there is no dispatcher, formatter, quota reservation or SMTP price-alert sender. That text describes an earlier state. The status document states that it governs where the copied documents conflict with it, and the runtime read below agrees with the status document on composition.
 
 Per `worker/MULTI_USER_ALERTS.md`: WhatsApp account delivery is unavailable until a supported per-recipient binding or shared application provider exists; legacy global recipient settings must not be a fallback for account sends; destinations start unverified and disabled; provider credentials never go in user records, responses, logs or public snapshots.
 
 The status document's decisions also record: email is the only account channel today, and the flags default off.
+
+## Runtime findings (read 2026-12-17)
+
+Provenance: `worker/src/account-runtime.mjs` (blob `fb4c001`), `worker/src/account-friends-runtime.mjs` (blob `adaaea3`) and `.github/workflows/deploy-app.yml` (blob `5bf0cfc`), read from main through the connector. The directory listing used for the file names reported the ref as `855b7d3`, so main had moved past `491eae4` by then. These are repository files, not the deployed Worker. The internals of the alert store, dispatcher, outbox and formatter modules, and their tests, were not read.
+
+- **Composed for email.** The runtime loads the friends service only when `ACCOUNTS_ENABLED` and `FRIENDS_ALERTS_ENABLED` are both `'true'`. When on, it composes the Gmail SMTP transport and verification service, the D1 alert store as the event producer, an Alpaca one-minute-bar observation source (SIP feed, bars 15 to 60 minutes old), a Gmail dispatcher (`account-gmail-friends-dispatcher.mjs`) and a retention cleanup. Routes `/api/v1/alert-destination/email`, `/api/v1/alert-destination/email/verify` and `/api/v1/alert-consent/email` return 503 unless the service is ready.
+- **Bindings the runtime needs.** Beyond the flags: `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `ALPACA_KEY` and `ALPACA_SECRET` bindings, a D1 schema with the friends tables and delivery columns, `ACCOUNT_LIMIT`, `APP_ORIGIN` and `GOOGLE_CLIENT_ID`. If any check fails the runtime falls back to the disabled state.
+- **A schedule is required.** The `scheduled` handler runs only when `FRIENDS_SCHEDULE_ENABLED` is `'true'` and the market source is configured, and something must trigger it. The deploy workflow on main (pinned to `ef74f96`, confirmation text `... ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API`) sets all three friends flags to `'false'` and `crons` to an empty list, and does not set provider secrets.
+- **Email only.** The schedule query selects accounts with `alerts_enabled=1`, `email_enabled=1` and an enabled, verified email destination on provider `shared-smtp`. The runtime files read contain no WhatsApp path.
+- **Capacity behaviour.** `maxSymbols` is 20. If more than 20 distinct enrolled symbols exist, the run returns status `capacity` and evaluates no symbols at all, not just the extra ones.
+- **Deployed state.** The deploy workflow's own summary text and its checks are consistent with alerts off, but whether the production Worker currently has these bindings or secrets was not inspected.
 
 ## Proposed design
 
@@ -55,7 +66,7 @@ The status document's decisions also record: email is the only account channel t
 
 ### Limits to decide
 
-- The shared 20 distinct symbol email limit counts across all accounts. If friends join, decide whether to raise it, and what provider budgets apply for email and WhatsApp.
+- The shared 20 distinct symbol limit counts across all accounts, and the current schedule evaluates nothing when it is exceeded. If friends join, decide whether to raise it, degrade gracefully (for example evaluate the first 20 and report the rest), and what provider budgets apply for email and WhatsApp.
 - Market data: delayed bars (15 to 60 minutes) are not executable quotes. The Worker needs its own provider credentials, separate from the GitHub Actions monitor secrets.
 
 ## Provider notes for WhatsApp (secondary sources, not verified against provider terms)
@@ -69,8 +80,8 @@ Provider choice is deferred until the email path works. A provider swap may requ
 
 ## Phased plan (each phase needs its own approval)
 
-1. Verify, by reading `worker/src/account-runtime.mjs` and the related modules, which of the email-path components are actually composed and tested. Record the result here and resolve the conflict noted above.
-2. Close the remaining email gates from `docs/friends-alerts-status.md`: staging resources, secrets and bindings, a staged two-account journey, schedule registration, then explicit approval of exact production flags and deployment.
+1. Done as a read-only step on 2026-12-17: the runtime composition is recorded above. Still to read: the alert store, dispatcher, outbox and formatter modules and their tests.
+2. Close the remaining email gates from `docs/friends-alerts-status.md`: staging resources, Worker secrets and bindings, a staged two-account journey, schedule registration (a cron trigger), then explicit approval of exact production flags and deployment.
 3. Verify real email delivery after activation, using an approved single test only.
 4. Design and review the WhatsApp adapter, verification challenge and consent UI. Choose the provider.
 5. Stage and test WhatsApp separately, then approve and enable it per environment.
@@ -78,7 +89,7 @@ Provider choice is deferred until the email path works. A provider swap may requ
 
 ## Open questions
 
-- Which email-path components are composed in the runtime, and what do the 2026-12-08 deploy flags look like now (the 2026-12-16 release pin to `ef74f96` is titled "alerts off")?
+- Does the production Worker have the Gmail and Alpaca bindings, and is the app cron still empty? The repository's deploy workflow sets neither, so this must be read from the deployed configuration or reported by the owner.
 - Are friends invited to a limited number of accounts, and what shared budget applies?
 - Which WhatsApp provider, and who pays for it?
 - Should WhatsApp near alerts stay email-only?
