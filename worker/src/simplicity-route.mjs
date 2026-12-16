@@ -1,9 +1,11 @@
 import { DOWNLOAD_EVIDENCE } from './simplicity-feed-health.mjs';
 import { createSimplicityStore } from './simplicity-store.mjs';
 
-const json = (body, status = 200) => Response.json(body, {
-  status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-});
+const BASE_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+const OPEN_HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Max-Age': '86400' };
+const PUBLIC_NOTICE = { officialObservationsOnly: true, executableSwitchPrice: false, identityVerified: false };
+
+const json = (body, status = 200, extra = {}) => Response.json(body, { status, headers: { ...BASE_HEADERS, ...extra } });
 const loadDefault = async fund => {
   const { fetchSimplicityHistory } = await import('./simplicity-fetch.mjs');
   return fetchSimplicityHistory({ ...fund, verificationStatus: 'verified' });
@@ -13,7 +15,13 @@ const snapshotDefault = async (result, options) => {
   return buildFundSnapshot(result, options);
 };
 
-export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotDefault, now = () => Date.now(), ownerId = () => crypto.randomUUID() } = {}) {
+// open=true builds the unauthenticated public variant: any origin, GET/OPTIONS only,
+// no cookies or credentials, its own rate-limit key and short public caching on 200 only.
+export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotDefault, now = () => Date.now(), ownerId = () => crypto.randomUUID(), open = false } = {}) {
+  const reply = (body, status = 200) => json(body, status, open ? OPEN_HEADERS : {});
+  const success = body => open
+    ? json({ ...body, notice: PUBLIC_NOTICE }, 200, { ...OPEN_HEADERS, 'Cache-Control': 'public, max-age=300' })
+    : json(body);
   const seconds = () => Math.floor(now() / 1000);
   const todayNZ = () => {
     const parts = new Intl.DateTimeFormat('en-NZ', {
@@ -31,37 +39,41 @@ export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotD
   }
   async function unavailable(row, seriesId, reason) {
     const previous = await value(row, seriesId);
-    return json({ error: 'Fund data temporarily unavailable', cache: { storage: 'd1', state: previous ? 'stale' : 'unavailable', reason, retryAt: row.state?.retry_at || null }, lastSuccessful: previous }, 503);
+    return reply({ error: 'Fund data temporarily unavailable', cache: { storage: 'd1', state: previous ? 'stale' : 'unavailable', reason, retryAt: row.state?.retry_at || null }, lastSuccessful: previous }, 503);
   }
   return async function handle(request, env) {
-    if (env.SIMPLICITY_READ_ONLY !== 'true') return json({ error: 'Not found' }, 404);
+    if (env.SIMPLICITY_READ_ONLY !== 'true') return reply({ error: 'Not found' }, 404);
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin');
-    const site = request.headers.get('Sec-Fetch-Site');
-    if (!env.APP_ORIGIN || url.origin !== env.APP_ORIGIN || (origin && origin !== env.APP_ORIGIN) || (site && site !== 'same-origin' && site !== 'none')) return json({ error: 'Origin not allowed' }, 403);
-    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    if (open) {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...BASE_HEADERS, ...OPEN_HEADERS } });
+    } else {
+      const origin = request.headers.get('Origin');
+      const site = request.headers.get('Sec-Fetch-Site');
+      if (!env.APP_ORIGIN || url.origin !== env.APP_ORIGIN || (origin && origin !== env.APP_ORIGIN) || (site && site !== 'same-origin' && site !== 'none')) return reply({ error: 'Origin not allowed' }, 403);
+    }
+    if (request.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
     const keys = [...url.searchParams.keys()];
-    if (keys.length !== 1 || keys[0] !== 'series') return json({ error: 'One series parameter required' }, 400);
+    if (keys.length !== 1 || keys[0] !== 'series') return reply({ error: 'One series parameter required' }, 400);
     const fund = DOWNLOAD_EVIDENCE.find(item => item.seriesId === url.searchParams.get('series'));
-    if (!fund) return json({ error: 'Unsupported fund series' }, 400);
+    if (!fund) return reply({ error: 'Unsupported fund series' }, 400);
     const ip = request.headers.get('CF-Connecting-IP');
-    if (!ip || typeof env.ACCOUNT_LIMIT?.limit !== 'function') return json({ error: 'Fund rate limiter unavailable' }, 503);
+    if (!ip || typeof env.ACCOUNT_LIMIT?.limit !== 'function') return reply({ error: 'Fund rate limiter unavailable' }, 503);
     try {
-      if (!(await env.ACCOUNT_LIMIT.limit({ key: 'funds:' + ip }))?.success) return json({ error: 'Too many requests' }, 429);
-    } catch { return json({ error: 'Fund rate limiter unavailable' }, 503); }
+      if (!(await env.ACCOUNT_LIMIT.limit({ key: (open ? 'public-funds:' : 'funds:') + ip }))?.success) return reply({ error: 'Too many requests' }, 429);
+    } catch { return reply({ error: 'Fund rate limiter unavailable' }, 503); }
     try {
       const store = createSimplicityStore(env.DB);
       let row = await store.read(fund.seriesId);
       if (row.state?.fresh_until > seconds()) {
         const existing = await value(row, fund.seriesId);
-        if (existing) return json({ ...existing, cache: { storage: 'd1', state: 'cached' } });
+        if (existing) return success({ ...existing, cache: { storage: 'd1', state: 'cached' } });
       }
       if (row.state?.retry_at > seconds()) return await unavailable(row, fund.seriesId, 'backoff');
       const owner = ownerId();
       if (!await store.claim(fund.seriesId, owner, seconds())) {
         row = await store.read(fund.seriesId);
         const existing = row.state?.fresh_until > seconds() ? await value(row, fund.seriesId) : null;
-        return existing ? json({ ...existing, cache: { storage: 'd1', state: 'cached' } }) : await unavailable(row, fund.seriesId, 'refresh-in-progress');
+        return existing ? success({ ...existing, cache: { storage: 'd1', state: 'cached' } }) : await unavailable(row, fund.seriesId, 'refresh-in-progress');
       }
       let saved;
       try {
@@ -75,9 +87,9 @@ export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotD
       }
       row = await store.read(fund.seriesId);
       const stored = row.state?.fresh_until > seconds() ? await value(row, fund.seriesId) : null;
-      return stored ? json({ ...stored, cache: { storage: 'd1', state: saved ? 'refreshed' : 'cached' } }) : await unavailable(row, fund.seriesId, 'lease-lost');
+      return stored ? success({ ...stored, cache: { storage: 'd1', state: saved ? 'refreshed' : 'cached' } }) : await unavailable(row, fund.seriesId, 'lease-lost');
     } catch {
-      return json({ error: 'Fund database unavailable', cache: { storage: 'd1', state: 'unavailable' } }, 503);
+      return reply({ error: 'Fund database unavailable', cache: { storage: 'd1', state: 'unavailable' } }, 503);
     }
   };
 }
