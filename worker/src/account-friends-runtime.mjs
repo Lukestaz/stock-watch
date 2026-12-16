@@ -12,7 +12,7 @@ export function createAlpacaObservationSource({enabled=false,key,secret,fetcher=
  return {configured,async bars({symbol:stock,after,now}={}){
   if(!configured)return [];
   if(!symbol(stock)||!validTime(now)||!Number.isSafeInteger(after)||after<0)throw Error('Invalid observation request');
-  const start=Math.max(after,now-3600),end=now-900;if(start>=end)return [];
+  const start=Math.max(after,now-3600),end=now-960;if(start>=end)return [];
   const url=new URL('https://data.alpaca.markets/v2/stocks/'+stock+'/bars');
   url.search=new URLSearchParams({start:new Date(start*1000).toISOString(),end:new Date(end*1000).toISOString(),timeframe:'1Min',adjustment:'raw',feed:'sip',sort:'asc',limit:'1000'});
   const response=await fetcher(url.toString(),{redirect:'error',headers:{'APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret},signal:AbortSignal.timeout(15000)});
@@ -23,7 +23,7 @@ export function createAlpacaObservationSource({enabled=false,key,secret,fetcher=
   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   if(!Array.isArray(data.bars)||data.bars.length>1000||data.next_page_token)throw Error('Unexpected market response');
   return data.bars.map(b=>({symbol:stock,low:b.l,close:b.c,observedAt:Math.floor(Date.parse(b.t)/1000),now})).filter(b=>
-   Number.isFinite(b.low)&&typeof b.low==='number'&&Number.isFinite(b.close)&&typeof b.close==='number'&&b.low>0&&b.low<=b.close&&b.close<=1e9&&validTime(b.observedAt)&&b.observedAt>after&&now-b.observedAt>=900&&now-b.observedAt<=3600
+   Number.isFinite(b.low)&&typeof b.low==='number'&&Number.isFinite(b.close)&&typeof b.close==='number'&&b.low>0&&b.low<=b.close&&b.close<=1e9&&validTime(b.observedAt)&&b.observedAt>after&&now-b.observedAt>=960&&now-b.observedAt<=3600
   ).sort((a,b)=>a.observedAt-b.observedAt);
  }};
 }
