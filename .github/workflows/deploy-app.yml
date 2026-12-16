@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app ef74f96 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API'
+        description: 'Type DEPLOY stock-watch-app 4d7c465 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: ef74f96ee94c3d27aef39d75c494f7678d26d870
+      RELEASE_SHA: 4d7c46500a7f7db7fdaa4802b281e34e1626ec53
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app ef74f96 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 4d7c465 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ef74f96ee94c3d27aef39d75c494f7678d26d870
+          ref: 4d7c46500a7f7db7fdaa4802b281e34e1626ec53
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -162,5 +162,16 @@ jobs:
           assert.equal(pub.headers.get('access-control-allow-origin'),'*','Public fund route missing CORS header');
           const preflight=await fetch(process.env.APP_URL+'/api/public/v1/fund',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.equal(preflight.status,204,'Public fund route preflight must return 204');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'; served simplicity.js lists the six added Investment series; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
+          const bulk=await fetch(process.env.APP_URL+'/api/public/v1/funds',{headers:{Origin:'https://example.invalid'},redirect:'error',signal:AbortSignal.timeout(20000)});
+          assert.notEqual(bulk.status,404,'Public bulk fund route unavailable');
+          assert.ok([200,503].includes(bulk.status),'Unexpected public bulk fund route status '+bulk.status);
+          assert.equal(bulk.headers.get('access-control-allow-origin'),'*','Public bulk fund route missing CORS header');
+          if(bulk.status===200){
+            const bulkBody=await bulk.json();
+            assert.ok(Array.isArray(bulkBody.series)&&bulkBody.series.length===16,'Public bulk fund route must list all 16 series');
+            assert.equal(bulkBody.notice?.executableSwitchPrice,false,'Public bulk fund route missing notice');
+          }
+          const bulkPreflight=await fetch(process.env.APP_URL+'/api/public/v1/funds',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
+          assert.equal(bulkPreflight.status,204,'Public bulk fund route preflight must return 204');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'; served simplicity.js lists the six added Investment series; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
           JS
