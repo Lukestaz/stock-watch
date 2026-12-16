@@ -1,6 +1,6 @@
 # Account-scoped price alerts: design proposal
 
-Status: proposal only, with owner decisions on schedule, limits, sender and WhatsApp provider recorded below. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime and module files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret, cron registration or notification change is made or authorised by this document. Accepting a decision here is not approval to implement or activate it.
+Status: proposal only, with owner decisions on schedule, limits, sender and WhatsApp provider recorded below. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime, module and test files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret, cron registration or notification change is made or authorised by this document. Accepting a decision here is not approval to implement or activate it.
 
 ## Purpose and decisions
 
@@ -35,7 +35,7 @@ The status document's decisions also record: email is the only account channel t
 
 ## Runtime findings (read 2026-12-17)
 
-Provenance: read from main through the connector. Runtime and deploy files: `worker/src/account-runtime.mjs` (blob `fb4c001`), `worker/src/account-friends-runtime.mjs` (blob `adaaea3`) and `.github/workflows/deploy-app.yml` (blob `5bf0cfc`). Modules: `account-alert-store.mjs` (blob `257ad39`), `account-email-dispatcher.mjs` (blob `69faa5a`), `account-email-outbox.mjs` (blob `a272119`) and `account-gmail-friends-dispatcher.mjs` (blob `ad3e56d`). The directory listings reported the ref as `855b7d3`, so main had moved past `491eae4` by then. These are repository files, not the deployed Worker. The `worker/test` directory was listed but no test file was read or run, and no CI result was read.
+Provenance: read from main through the connector. Runtime and deploy files: `worker/src/account-runtime.mjs` (blob `fb4c001`), `worker/src/account-friends-runtime.mjs` (blob `adaaea3`) and `.github/workflows/deploy-app.yml` (blob `5bf0cfc`). Modules: `account-alert-store.mjs` (blob `257ad39`), `account-email-dispatcher.mjs` (blob `69faa5a`), `account-email-outbox.mjs` (blob `a272119`) and `account-gmail-friends-dispatcher.mjs` (blob `ad3e56d`). Tests: `worker/test/account-friends-schedule.test.mjs` (blob `877b72e`) and `worker/test/account-email-dispatch.test.mjs` (blob `11be9f5`). The directory listings reported the ref as `855b7d3` for source files and `921ec97` for workflows, so main had moved past `491eae4` by then. These are repository files, not the deployed Worker. No test was run by the assistant.
 
 ### Composition and activation
 
@@ -53,8 +53,17 @@ Provenance: read from main through the connector. Runtime and deploy files: `wor
 - **Dispatch.** Each run claims up to 10 deliveries. Eligibility is rechecked at claim and again at send start: the event must be 15 minutes to 2 hours old, consent and destination revision must still match, and the destination must be verified and enabled. A delivery gets at most 3 attempts. `accepted` and `outcome_unknown` are not replayed, and a lease that expires after a send began becomes `outcome_unknown`.
 - **Send budgets.** The Gmail friends dispatcher sets 50 emails a day and 5 a minute globally, 10 a day per user and per destination, and a 30 second cooldown. A send blocked by budget is deferred 60 seconds.
 - **Email content.** The subject is `[Stock Watch] Price alert`. The body gives the symbol, whether the target was reached or the price is near it, the observed low and the target in `$`, the UTC observation time, a link to the app, and a delayed-data disclaimer.
-- **Capacity.** `ACCOUNT_EMAIL_SYMBOL_LIMIT` is 20 and is enforced when a user turns on email consent: a new symbol is refused if 20 distinct symbols already have email enabled. The schedule has its own `maxSymbols` of 20 and returns status `capacity` without evaluating anything if more than 20 eligible symbols are found. Because the consent check counts all email-enabled symbols, that branch should not be reachable through normal use. It is a backstop.
+- **Capacity.** `ACCOUNT_EMAIL_SYMBOL_LIMIT` is 20 and is enforced when a user turns on email consent: a new symbol is refused if 20 distinct symbols already have email enabled. The schedule has its own `maxSymbols` of 20 and returns status `capacity` if more than 20 eligible symbols are found. In that case it evaluates no symbols and also dispatches nothing, so already pending deliveries wait until the condition clears; it only runs retention cleanup (confirmed by a schedule test). Because the consent check counts all email-enabled symbols, that branch should not be reachable through normal use. It is a backstop.
 - **Stale comments.** Header comments in the alert store, the email dispatcher and the Gmail friends dispatcher say "candidate only" or "never imported by production", but the friends runtime imports all three. This is a documentation inconsistency, not a behaviour finding.
+
+### Test evidence (files read, not run)
+
+The two test files read exercise the behaviour recorded above against fakes and a local SQLite bridge, not against real D1, Gmail or Alpaca:
+
+- **Schedule and market source.** The disabled source never fetches. The Alpaca source asks for one bounded delayed SIP one-minute window, keeps only valid in-range bars, refuses redirects, and fails closed on provider errors, pagination and oversized responses. The schedule fetches once per symbol, evaluates bars in time order, then dispatches and cleans up. A market failure creates no new events while previously eligible deliveries may still dispatch. The symbol cap runs cleanup without evaluation or dispatch. With flags off the runtime keeps the old site routing and never loads friends code, and a failed friends initialisation leaves the old site working. Missing schema prevents socket setup and enrolment. With real SQL, two subscribed accounts on one symbol produce one fetch, and accounts with changed consent or target revision are excluded.
+- **Dispatch.** A disabled dispatcher touches nothing. Two accounts receive distinct addressed alerts and outcomes persist. Concurrent workers cannot send the same delivery twice. Opt-out, a changed destination, or a changed consent revision after claim blocks the send. A claim cannot authorise handoff twice. An expired pre-send lease is reclaimable, and an expired post-handoff lease becomes `outcome_unknown` and is never requeued. A budget-denied account does not block another. Provider exceptions record an unknown outcome without retry, and explicit pre-send failures stop after 3 attempts. A fake SMTP socket to `smtp.gmail.com` shows the concrete protocol sending only to account-bound recipients, and the verification SMTP purpose cannot send price alerts. A failure to record an accepted outcome is not automatically resent.
+- **Not covered by the two files read.** The 60 second Alpaca margin, the accepted cron cadence and gap behaviour, per-run CPU and D1 cost, real provider behaviour, and WhatsApp. The other test files were listed but not read.
+- **CI status.** PR #22 has no check runs (0 returned), as expected for a docs-only change. The repository has many test workflows, including friends dispatch and complete-flow tests, but their triggers were not read, and no CI result for the latest main commit was retrieved with the available tools. Whether they passed on the commit that would be deployed is unknown.
 
 ## Accepted decisions
 
@@ -136,10 +145,10 @@ A provider swap may require destination re-verification; targets and preferences
 
 ## Phased plan (each phase needs its own approval)
 
-1. Done as read-only steps on 2026-12-17: runtime composition and the alert store, dispatcher and outbox modules are recorded above. Still to do: read the test contents and the latest CI results for the pinned release and for main, and record them with the commit they apply to.
+1. Done as read-only steps on 2026-12-17: runtime composition, the alert store, dispatcher and outbox modules, and two test files are recorded above. Still to do: read the remaining test files and the workflow triggers, obtain CI results for the commit that would be deployed, and record them with that commit.
 2. Close the remaining email gates from `docs/friends-alerts-status.md`: confirm the Cloudflare plan, staging resources, Worker secrets and bindings (including the owner's Gmail app password), a staged two-account journey that measures CPU, wall time and D1 calls per run, registration of the accepted cron, then explicit approval of exact production flags and deployment.
 3. Verify real email delivery after activation, using an approved single test only.
-4. Review the credential storage design, then design the WhatsApp adapter, verification message, consent UI and budgets. The Alpaca 60 second margin can ship in an earlier code PR.
+4. Review the credential storage design, then design the WhatsApp adapter, verification message, consent UI and budgets. The Alpaca 60 second margin can ship in an earlier code PR with a test for it.
 5. Stage and test WhatsApp separately, including checks that no plaintext key appears in responses, logs or snapshots, then approve and enable it per environment. No message is sent to any friend without that friend's own enrolment request.
 6. Decide whether the legacy `config/targets.json` monitor is retired or kept for the owner.
 
@@ -147,7 +156,7 @@ A provider swap may require destination re-verification; targets and preferences
 
 - Which Cloudflare plan is the Worker on, and do measured limits fit a staged run at the accepted cadence?
 - Does the production Worker have the Gmail and Alpaca bindings, and is the app cron still empty? The repository's deploy workflow sets neither, so this must be read from the deployed configuration or reported by the owner.
-- Do the tests pass on the commit that would be deployed? Test contents and CI results were not read.
+- Did the test workflows pass on the commit that would be deployed? Their triggers and results were not read.
 - Is CallMeBot's free API acceptable for friends, and what capacity and rate limits apply?
 - Should WhatsApp near alerts stay email-only?
 - Retention policy for account events and outbox history is undefined here.
