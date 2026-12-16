@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app 4d7c465 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        description: 'Type DEPLOY stock-watch-app 0738ddb ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: 4d7c46500a7f7db7fdaa4802b281e34e1626ec53
+      RELEASE_SHA: 0738ddbeb3279ed84c79a792e08927401a360508
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 4d7c465 ALERTS-OFF SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 0738ddb ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: 4d7c46500a7f7db7fdaa4802b281e34e1626ec53
+          ref: 0738ddbeb3279ed84c79a792e08927401a360508
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -62,14 +62,14 @@ jobs:
           assert bindings[0]['binding']=='DB' and bindings[0]['database_name']=='stock-watch' and bindings[0]['database_id']=='4cb54afc-8f2d-4f62-8b6b-7d59f343b938'
           config={'name':'stock-watch-app','main':'src/account-runtime.mjs','compatibility_date':'2026-10-19','workers_dev':True,'preview_urls':False,
             'd1_databases':[{k:bindings[0][k] for k in ['binding','database_name','database_id']}],
-            'vars':{'ACCOUNTS_ENABLED':'true','APP_ORIGIN':os.environ['APP_URL'],'GOOGLE_CLIENT_ID':'19866673111-hg5958bvoiqoa5crrt0jmalvh1mssfvk.apps.googleusercontent.com','BUILD_SHA':os.environ['RELEASE_SHA'],'FRIENDS_ALERTS_ENABLED':'false','FRIENDS_ENROLLMENT_ENABLED':'false','FRIENDS_SCHEDULE_ENABLED':'false','SIMPLICITY_READ_ONLY':'true'},
+            'vars':{'ACCOUNTS_ENABLED':'true','APP_ORIGIN':os.environ['APP_URL'],'GOOGLE_CLIENT_ID':'19866673111-hg5958bvoiqoa5crrt0jmalvh1mssfvk.apps.googleusercontent.com','BUILD_SHA':os.environ['RELEASE_SHA'],'FRIENDS_ALERTS_ENABLED':'true','FRIENDS_ENROLLMENT_ENABLED':'true','FRIENDS_SCHEDULE_ENABLED':'true','SIMPLICITY_READ_ONLY':'true'},
             'ratelimits':[{'name':'ACCOUNT_LIMIT','namespace_id':'1986667311','simple':{'limit':30,'period':60}}],
             'assets':{'directory':'./static','binding':'ASSETS','run_worker_first':True},
-            'services':[{'binding':'PRICES','service':'stock-watch-prices'}],'triggers':{'crons':[]}}
+            'services':[{'binding':'PRICES','service':'stock-watch-prices'}],'triggers':{'crons':['*/15 13-21 * * 1-5']}}
           (p/'wrangler.jsonc').write_text(json.dumps(config,indent=2)+'\n')
           PY
           node --check "$APP_DIR/src/account-runtime.mjs"
-      - name: Record current build and refuse unexpected enabled-alert state
+      - name: Record current build and feature state
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
@@ -82,8 +82,7 @@ jobs:
           assert.equal(h.database?.bound,true);
           assert.equal(h.database?.ready,true);
           assert.match(h.build||'',/^[a-f0-9]{40}$/);
-          assert.ok(!h.friendsAlerts?.verificationReady&&!h.friendsAlerts?.enrollmentAvailable&&!h.friendsAlerts?.scheduledConfigured,'Unexpected enabled feature state; stop for review');
-          writeFileSync(process.env.APP_DIR+'/predeployment-health.json',JSON.stringify({checkedAt:new Date().toISOString(),previousBuild:h.build,release:process.env.RELEASE_SHA,mode:h.mode,database:h.database},null,2));
+          writeFileSync(process.env.APP_DIR+'/predeployment-health.json',JSON.stringify({checkedAt:new Date().toISOString(),previousBuild:h.build,release:process.env.RELEASE_SHA,mode:h.mode,database:h.database,friendsAlerts:h.friendsAlerts},null,2));
           JS
       - name: Preserve predeployment build metadata
         uses: actions/upload-artifact@v4
@@ -121,29 +120,30 @@ jobs:
           except Exception:
               sys.exit('Schema preflight failed. No deployment or migrations performed; raw provider errors suppressed.')
           PY
-      - name: Deploy pinned app with all friends-alert flags false and no app cron
+      - name: Deploy pinned app with email alerts, enrolment and the 15-minute weekday cron on
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: c4814713eafd41ae857b9a8097610df6
         run: npx --yes wrangler@4.150.0 deploy --config "$APP_DIR/wrangler.jsonc"
-      - name: Verify deployed revision, assets and disabled alert routes
+      - name: Verify deployed revision, assets and alert readiness
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {appendFileSync} from 'node:fs';
           const get=path=>fetch(process.env.APP_URL+path,{redirect:'error',signal:AbortSignal.timeout(20000)});
-          let passed=false;
+          let passed=false,last='';
           for(let i=0;i<6;i++){
             try{
               const r=await get('/api/health'),h=await r.json();
-              passed=r.ok&&h.ok===true&&h.build===process.env.RELEASE_SHA&&h.mode==='account-preview'&&h.database?.bound===true&&h.database?.ready===true&&!h.friendsAlerts?.verificationReady&&!h.friendsAlerts?.enrollmentAvailable&&!h.friendsAlerts?.scheduledConfigured;
+              last=JSON.stringify(h.friendsAlerts||null);
+              passed=r.ok&&h.ok===true&&h.build===process.env.RELEASE_SHA&&h.mode==='account-preview'&&h.database?.bound===true&&h.database?.ready===true&&h.friendsAlerts?.verificationReady===true&&h.friendsAlerts?.enrollmentAvailable===true&&h.friendsAlerts?.scheduledConfigured===true;
               if(passed)break;
             }catch{}
             if(i<5)await new Promise(resolve=>setTimeout(resolve,5000));
           }
-          assert.ok(passed,'Postdeployment health mismatch. No automatic rollback was performed.');
+          assert.ok(passed,'Postdeployment health mismatch (friendsAlerts '+last+'). If alerts are not ready, check the Worker secrets GMAIL_USER, GMAIL_APP_PASSWORD, ALPACA_KEY and ALPACA_SECRET. No automatic rollback was performed.');
           for(const path of ['/','/account-signin.js','/account-alert-settings.mjs','/account-friends-email.mjs'])assert.ok((await get(path)).ok,'Asset unavailable: '+path);
-          for(const path of ['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'])assert.equal((await get(path)).status,503,'Alert route unexpectedly enabled');
+          for(const path of ['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'])assert.notEqual((await get(path)).status,503,'Alert route still unavailable: '+path);
           assert.equal((await get('/api/v1/watchlist')).status,403,'Bare unauthenticated request must be refused by the origin check');
           assert.equal((await fetch(process.env.APP_URL+'/api/v1/watchlist',{headers:{'Sec-Fetch-Site':'same-origin'},redirect:'error',signal:AbortSignal.timeout(20000)})).status,401,'Same-origin unauthenticated request must return 401');
           const fund=await get('/api/v1/fund?series=simplicity:kiwisaver:high-growth');
@@ -173,5 +173,5 @@ jobs:
           }
           const bulkPreflight=await fetch(process.env.APP_URL+'/api/public/v1/funds',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.equal(bulkPreflight.status,204,'Public bulk fund route preflight must return 204');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Verification, enrolment and schedule flags false; app cron empty. SIMPLICITY_READ_ONLY set true (read-only public fund prices; fund monitoring and alerts stay disabled); fund route returned HTTP '+fund.status+'; served simplicity.js lists the six added Investment series; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. No migrations, provider-secret changes or email sends. Automatic app deployment is paused pending a reviewed release policy. This is validation bootstrap, not usable-alert activation.\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app cron */15 13-21 * * 1-5 (UTC) registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. No migrations, provider-secret changes or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
           JS
