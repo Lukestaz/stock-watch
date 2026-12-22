@@ -5,8 +5,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-21",
-      "last": "2026-12-21T21:22:00Z",
+      "history_day": "2026-12-22",
+      "last": "2026-12-22T02:35:00Z",
       "target_revision": 1,
       "target_value": "1E+1"
     },
@@ -15,8 +15,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-21",
-      "last": "2026-12-21T21:11:00Z",
+      "history_day": "2026-12-22",
+      "last": "2026-12-22T02:37:00Z",
       "target_revision": 1,
       "target_value": "15"
     },
@@ -25,8 +25,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-21",
-      "last": "2026-12-21T21:22:00Z",
+      "history_day": "2026-12-22",
+      "last": "2026-12-22T02:39:00Z",
       "target_revision": 1,
       "target_value": "4E+1"
     },
@@ -35,8 +35,8 @@
         "near": true,
         "target": true
       },
-      "history_day": "2026-12-21",
-      "last": "2026-12-21T21:22:00Z",
+      "history_day": "2026-12-22",
+      "last": "2026-12-22T02:39:00Z",
       "target_revision": 1,
       "target_value": "1E+2"
     }
