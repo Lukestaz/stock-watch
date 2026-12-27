@@ -1,4 +1,4 @@
-// Candidate service only. Production imports and enrolment remain disabled.
+// Verification and consent service. Loaded by the production runtime; inert unless the friends flags are on.
 import {createGmailSmtpTransport} from './account-gmail-smtp.mjs';
 import {createD1VerificationControls} from './account-verification-controls.mjs';
 import {createBudgetedAlertDestinationApi} from './account-budgeted-verification.mjs';

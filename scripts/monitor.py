@@ -53,6 +53,7 @@ for symbol,target in targets.items():
         start=s.get('last') or (now-timedelta(minutes=45)).isoformat()
         start=max(start,(now-timedelta(days=7)).isoformat())
         data=bars(symbol,start,end,'1Min','raw')
+        late_id=None
         for b in data:
             if b['t']<=s.get('last',''):continue
             if not all(type(b.get(x)) in (int,float) and math.isfinite(b[x]) and b[x]>0 for x in ['l','c']):continue
@@ -63,9 +64,14 @@ for symbol,target in targets.items():
             s['last']=b['t']
             s['armed']=rearm(s['armed'],b['c'],target)
             kind=match_kind(b['l'],target)
-            if kind and s['armed'].get(kind) and age<=3600:
+            # GitHub often starts this job hours late. Report a missed target hit for up to 24 hours,
+            # labelled as late, and keep only the newest target event found in one run.
+            late=kind=='target' and 3600<age<=86400
+            if kind and s['armed'].get(kind) and (age<=3600 or late):
+                if kind=='target' and late_id:state['events'].pop(late_id,None);late_id=None
                 eid=symbol+'-r'+str(s['target_revision'])+'-'+kind+'-'+b['t']
                 state['events'].setdefault(eid,{'symbol':symbol,'kind':kind,'target':target,'target_revision':s['target_revision'],'low':b['l'],'time':b['t'],'email':'pending','whatsapp':'pending' if kind=='target' else 'skipped','attempts':{'email':0,'whatsapp':0}})
+                if late:state['events'][eid]['late_found_at']=now.isoformat();late_id=eid
                 s['armed'][kind]=False
                 if kind=='target':s['armed']['near']=False
             display.update(price=b['c'],time=b['t'],status='delayed SIP')
@@ -87,7 +93,7 @@ for eid,e in state['events'].items():
         continue
     for channel,ready in [('email',email_ready),('whatsapp',wa_ready)]:
         if e[channel]!='pending' or not ready or e['attempts'][channel]>=3:continue
-        if now-datetime.fromisoformat(e['time'].replace('Z','+00:00'))>timedelta(hours=2):e[channel]='expired';save();continue
+        if now-datetime.fromisoformat(e.get('late_found_at',e['time']).replace('Z','+00:00'))>timedelta(hours=2):e[channel]='expired';save();continue
         e['attempts'][channel]+=1;save()
         try:
             send_formatted_alert(e,channel)

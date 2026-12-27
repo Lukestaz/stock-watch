@@ -1,6 +1,8 @@
-# Account API core (not deployed)
+# Account API core
 
-account-api.mjs is an internal handler factory, not imported by the production Worker. It introduces no live routes, credentials, bindings or notification enrollment.
+account-api.mjs is an internal handler factory. The deployed app Worker composes it with Google sign-in and D1 (account-integration.mjs). The list below is the original design checklist, kept for reference.
+
+Snapshots can report alertsEnabled:true. Full-list saves are refused while any alert is on, so the watchlist editor shows the list read-only until alerts are turned off.
 
 Run locally: node --test worker/test/account-api.test.mjs
 

@@ -86,3 +86,12 @@ test('forced account transition discards previous inline draft and private cards
  await expect(card(page,'FLY').locator('.stock-target')).toContainText('$20.00');await expect(card(page)).toHaveCount(0);
  expect(state.puts).toHaveLength(0);await expect(page.locator('.watchlist-row input')).toHaveValue('20');
 });
+test('active email alerts keep the account list visible and lock editing until they are off',async({page})=>{
+ const state=states.get(page);state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:true}];state.revision=1;await page.reload();
+ const message=page.locator('.watchlist-message');
+ await expect(message).toContainText('Email alerts are on for LUNR.');await expect(card(page).locator('.stock-target')).toContainText('$10.00');
+ await expect(draft(page)).toBeDisabled();await expect(card(page).locator('.inline-target-toggle')).toBeDisabled();
+ state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:false}];state.revision=2;
+ await page.locator('.watchlist-tools').evaluate(panel=>panel.open=true);await page.getByRole('button',{name:'Reload account list',exact:true}).click();
+ await expect(message).toContainText('Saved to account.');await expect(draft(page)).toBeEnabled();expect(state.puts).toHaveLength(0);
+});

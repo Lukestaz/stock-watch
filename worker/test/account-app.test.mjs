@@ -99,3 +99,13 @@ test('proxy errors, unknown API routes and unsupported methods fail safely', asy
   assert.equal((await worker.fetch(request('/api/unknown'), {})).status, 404);
   assert.equal((await worker.fetch(request('/api/v1/stock', {method: 'POST'}), {})).status, 405);
 });
+test('stock proxy passes only the edge client address, never other visitor headers', async () => {
+  let seen;
+  const env = {PRICES: {fetch: async r => {seen = r; return Response.json({symbol: 'AAPL'});}}};
+  const call = headers => createApp().fetch(new Request('https://app.example.invalid/api/v1/stock?symbol=AAPL', {headers}), env);
+  await call({'CF-Connecting-IP': '203.0.113.7', Cookie: 'private=1', Authorization: 'private', 'X-Forwarded-For': '198.51.100.1'});
+  assert.equal(seen.headers.get('CF-Connecting-IP'), '203.0.113.7');
+  for (const name of ['Cookie', 'Authorization', 'X-Forwarded-For']) assert.equal(seen.headers.get(name), null);
+  await call({});
+  assert.equal(seen.headers.get('CF-Connecting-IP'), null);
+});

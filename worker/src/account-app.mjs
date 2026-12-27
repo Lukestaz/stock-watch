@@ -62,10 +62,12 @@ export function createApp({accounts = {}} = {}) {
         if (!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(symbol)) {
           return json({error: 'Invalid symbol'}, 400);
         }
+        // Without this the price Worker counts every app visitor against one shared limit.
+        const client = request.headers.get('CF-Connecting-IP');
         try {
           const upstream = await env.PRICES.fetch(new Request(
             'https://stock-watch-prices.lukestaz.workers.dev/v1/stock?symbol=' + encodeURIComponent(symbol),
-            {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(25000)}
+            {headers: {Accept: 'application/json', ...(client ? {'CF-Connecting-IP': client} : {})}, signal: AbortSignal.timeout(25000)}
           ));
           const headers = new Headers({'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
           if (upstream.headers.has('Retry-After')) headers.set('Retry-After', upstream.headers.get('Retry-After'));

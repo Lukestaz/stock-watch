@@ -1,4 +1,4 @@
-// Candidate price-alert formatter and dispatcher. Never imported by production.
+// Price-alert formatter and dispatcher. Loaded by the production runtime; inert unless the friends flags are on.
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 export function formatAccountPriceAlert(value){
  const money=n=>{if(typeof n!=='number'||!Number.isFinite(n)||n<1e-8||n>1e9)throw Error('Invalid price');return '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:8});};

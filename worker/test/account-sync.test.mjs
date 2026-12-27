@@ -78,3 +78,18 @@ test('state copies cannot mutate stored snapshots or drafts; parallel saves are 
   assert.equal(await sync.save(),false); assert.throws(() => sync.edit([]));
   finish(response('a',1,[stock('RKLB',11)])); await pending; assert.equal(count,2);
 });
+test('an account with active alerts still loads, and edits are refused before any write',async () => {
+  let calls = 0;
+  const active = {...stock(),alertsEnabled:true}, other = stock('FLY',5);
+  const sync = createWatchlistSync({fetcher:async () => { calls++; return response('a',3,[active,other]); }});
+  assert.equal(await sync.load(),true); assert.deepEqual(sync.view().stocks,[active,other]);
+  assert.throws(() => sync.edit([stock('RKLB',11),other]),/Turn off email alerts/);
+  assert.equal(sync.view().status,'saved'); assert.equal(sync.view().draft,null);
+  assert.equal(await sync.save(),false); assert.equal(calls,1);
+});
+test('a non-boolean alert state is still an invalid snapshot',async () => {
+  for (const alertsEnabled of [1,'true',null,undefined]) {
+    const sync = createWatchlistSync({fetcher:async () => response('a',0,[{...stock(),alertsEnabled}])});
+    assert.equal(await sync.load(),false); assert.equal(sync.view().status,'error');
+  }
+});

@@ -1,6 +1,6 @@
 # Simplicity public read API
 
-Status at 2026-12-17 NZDT: the single-fund route (GET /api/public/v1/fund) is merged to main (PR #19, squash `ef74f96`), its deploy pin is merged (PR #20, squash `491eae4`), it is deployed per an owner-pasted job summary, and one live response was read by the owner and pasted (see below). The bulk route (GET /api/public/v1/funds) is merged to main (PR #24, squash `4d7c465`) but is not deployed and not enabled in production. The assistant has not read either live route itself. Alerts, monitoring and the friends flags remain off.
+Status at 2026-12-28 NZDT: both public routes are live. The assistant read `/api/health` (build `4d7c46500a7f7db7fdaa4802b281e34e1626ec53`, database ready) and `/api/public/v1/funds?days=3` (HTTP 200) directly. In that bulk response KiwiSaver High Growth was `ok`, Conservative was `stale` (fetched 2026-12-03) and Growth, Balanced and Default were `missing`; later series were not read. This is the expected effect of having no scheduled refresh. Later sections that call the bulk route undeployed are historical.
 
 ## Decision (owner, 2026-12-15 NZDT)
 
@@ -16,7 +16,7 @@ Open access: an unauthenticated, read-only endpoint so other projects (for examp
 - Caching: Cache-Control 'public, max-age=300' on 200 responses only; errors and 503 stay no-store.
 - Body: the existing snapshot and history plus a notice object: officialObservationsOnly true, executableSwitchPrice false, identityVerified false. Estimates and forward scenarios are not served here.
 
-## Design: bulk route (merged, not deployed)
+## Design: bulk route
 
 - Route: GET /api/public/v1/funds?days=N. Only an optional `days` parameter is accepted: a whole number from 1 to 90, default 30. Anything else returns 400.
 - Code: worker/src/simplicity-bulk.mjs, wired in worker/src/account-runtime.mjs. It reads stored data only, in one D1 batch of three queries. It never refreshes a feed and makes no upstream fetch.
@@ -55,13 +55,8 @@ Not seen: the `cache` and `notice` objects, the response headers, and any of the
 - Abuse patterns, edge caching behaviour and the effect of public traffic on the dashboard's rate limit are unobserved. The single-fund and bulk routes share the one ACCOUNT_LIMIT binding's quota with other users of it.
 - The CloudFront feed host is a CDN identifier and could change.
 - Whether the Workers Free plan applies to the deployed app was stated by the owner and not read from the account.
-- docs/simplicity-status.md does not yet link this note. The connector cuts that file off at about 30 KB (it is about 33 KB), so it cannot be rewritten safely through it; the link needs adding by a tool that can edit part of a file.
 
 ## Next steps
 
-1. Add a link to this note from docs/simplicity-status.md.
-2. Release the bulk route: a reviewed deploy pin to `4d7c465` (separate PR), then the owner's approval to run the deploy workflow, then a live read of /api/public/v1/funds recorded here.
-3. Read the deploy run (number, ID, logs) and a live /api/health response for `ef74f96` and for the next deployment, and record them.
-4. Read the Simplicity test counts for `4d7c465` from the `verify` job log or the `simplicity-checks` artifact.
-5. Decide the redistribution question and whether the public routes need their own rate-limit binding.
-6. Decide whether stored data needs a scheduled refresh so the bulk route's statuses reflect current feeds. That needs a separate approval to enable a schedule.
+1. Decide the redistribution question and whether the public routes need their own rate-limit binding.
+2. Decide whether stored data needs a scheduled refresh so the bulk route's statuses reflect current feeds. That needs a separate approval to enable a schedule.

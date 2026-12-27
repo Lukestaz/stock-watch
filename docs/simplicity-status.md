@@ -1,5 +1,14 @@
 # Simplicity feature handover
 
+## Current state, 2026-12-28 NZDT
+
+- Live build: `4d7c46500a7f7db7fdaa4802b281e34e1626ec53`, read directly from `/api/health`. It supersedes the `3a6d379` and `ef74f96` releases. Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/49869507022.
+- Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
+- Off: fund monitoring, fund alerts, scheduled feed refresh. Estimates and scenarios are not published.
+- Open: fund identity and freshness policy, redistribution terms, and whether to refresh stored feeds on a schedule (most series read `stale` or `missing` in the bulk route until someone requests them).
+
+Everything below is dated history.
+
 Updated 2026-11-08 NZDT for PR #5: https://github.com/Lukestaz/stock-watch/pull/5. Source branch: feat/simplicity-fund-monitor. Last verified application checkpoint: b80f918f2e34b8b064802654b87d0f8536d9bee5. The subsequent CI/docs follow-up is not covered by those earlier results until its own checks complete.
 
 Updated 2026-12-08 NZDT (docs only, on `docs/status-3a6d379-deployed`): see the 2026-12-08 section below for the release pin (PR #17, merged as `3805bfe`) and the owner-reported deployment of `3a6d379`, and the section after it for owner-reported live-page and feed-cache observations. The 2026-12-07 section below covers the stale monitor time, the price-request limits and PR #15 (merged as `3a6d379`); its "not deployed" statements are historical. The 2026-12-01 section describes the deployment as restored; statements further down that describe PR #8 or its branch as unmerged are historical.

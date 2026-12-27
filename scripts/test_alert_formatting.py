@@ -23,6 +23,16 @@ class FormattingTests(unittest.TestCase):
             self.assertIn('near target', value)
             self.assertNotIn('target reached', value)
 
+    def test_late_alert_is_labelled_in_every_format(self):
+        late = format_alert(self.event(late_found_at='2026-10-30T16:00:00+13:00'))
+        for value in late.values():
+            self.assertIn('late alert', value)
+        for key in ('text', 'html', 'whatsapp'):
+            self.assertIn('The price may have moved since', late[key])
+            self.assertIn('not a live or executable quote', late[key])
+        for value in format_alert(self.event()).values():
+            self.assertNotIn('late alert', value.lower())
+
     def test_no_event_text_or_link_injection(self):
         for symbol in ['LUNR\r\nBcc: other@example.invalid', '<script>', 'ABC"', 'lUnR']:
             with self.subTest(symbol=symbol), self.assertRaises(ValueError):
