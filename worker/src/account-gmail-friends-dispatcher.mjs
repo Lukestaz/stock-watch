@@ -1,4 +1,4 @@
-// Candidate only. No runtime imports, schedules or credential reads.
+// Reads no credentials and sets no schedule itself. Loaded by the production runtime; inert unless the friends flags are on.
 import {createGmailSmtpTransport} from './account-gmail-smtp.mjs';
 import {createD1VerificationMailBudget} from './account-verification-mail-budget.mjs';
 import {createD1EmailOutbox} from './account-email-outbox.mjs';

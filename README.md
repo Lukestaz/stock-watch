@@ -22,8 +22,8 @@ Keep `site/`: it is the Cloudflare app's source, not disposable Pages output. Up
 
 ## Deployment after release merge
 
-- `Deploy Stock Watch app`: main-only manual/source-change deployment. Requires account and legacy-export tests, checks D1 schema metadata, deploys, and verifies build, account mode, database readiness, frontend and anonymous/origin rejection. Successful trusted main-branch monitor/catalogue completions also republish their updated public snapshots/assets to the app. A deployment does not itself run the monitor.
-- `Deploy D1 price cache Worker`: main-only manual/source-change deployment. Runs cache/HTTP tests, checks the existing target and schema, preserves provider secrets, deploys with a build marker, and verifies health plus two AAPL responses.
+- `Deploy Stock Watch app`: manual only. It deploys one pinned release SHA and needs the exact confirmation text in the workflow. A release needs a reviewed pin change first; merging code or a pin does not deploy. It checks the D1 schema, deploys, then verifies build, account mode, database, frontend, fund routes and anonymous/origin rejection. Monitor and catalogue runs do not republish the app, so its baked `data.json` and `catalog.json` change only on a deploy.
+- `Deploy D1 price cache Worker`: runs manually and automatically when price Worker source changes on main. Runs cache/HTTP tests, checks the existing target and schema, preserves provider secrets, deploys with a build marker, and verifies health plus two AAPL responses.
 - `Publish legacy dashboard retirement notice`: main-only publication of `legacy-pages/`, never `site/`. Monitor/catalogue completions no longer republish the retired dashboard.
 - `deploy-prices.yml`: deprecated no-deployment stub. Use the D1 price workflow instead.
 - Existing monitor and catalogue schedules/configuration remain unchanged. The monitor can send real configured alerts; these release changes do not test delivery or enroll account watchlists.
@@ -44,4 +44,4 @@ Account watchlist edits do not enroll scheduled alerts. The legacy monitor uses 
 
 ## Remaining release checks
 
-Review and merge the feature branch; verify the main app and price workflows; verify the old URL serves only the notice; and confirm monitor/catalogue-to-app publishing on a subsequent appropriate run. Do not trigger a real alert run solely to verify publishing without approval. Chart zoom/date-selection preservation remains a separate low-priority issue.
+Review and merge the feature branch; verify the main app and price workflows; and verify the old URL serves only the notice. Chart zoom/date-selection preservation remains a separate low-priority issue.

@@ -1,4 +1,4 @@
-// Candidate consent API only. Requires explicit runtime and enrolment gates.
+// Consent API, loaded by the production runtime. Requires explicit runtime and enrolment gates.
 const root='/v1/alert-consent/email';
 const reply=(body,status,account)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff',...(account?{'X-Watchlist-Account':account}:{})}});
 async function bodyOf(request){

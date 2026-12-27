@@ -19,8 +19,8 @@ export function createWatchlistSync({fetcher = globalThis.fetch, changed = () =>
     if (!Array.isArray(value) || value.length > 100) throw Error('Invalid watchlist');
     const seen = new Set();
     return value.map(s => {
-      if (!s || typeof s.symbol !== 'string' || !/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s.symbol) || seen.has(s.symbol) || typeof s.target !== 'number' || !Number.isFinite(s.target) || s.target <= 0 || s.target > 1e9 || s.alertsEnabled !== false) throw Error('Invalid watchlist');
-      seen.add(s.symbol); return {symbol:s.symbol,target:s.target,alertsEnabled:false};
+      if (!s || typeof s.symbol !== 'string' || !/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s.symbol) || seen.has(s.symbol) || typeof s.target !== 'number' || !Number.isFinite(s.target) || s.target <= 0 || s.target > 1e9 || typeof s.alertsEnabled !== 'boolean') throw Error('Invalid watchlist');
+      seen.add(s.symbol); return {symbol:s.symbol,target:s.target,alertsEnabled:s.alertsEnabled};
     });
   }
   async function snapshot(response) {
@@ -50,6 +50,9 @@ export function createWatchlistSync({fetcher = globalThis.fetch, changed = () =>
   function edit(value) {
     if (busy || !state.account || !['saved','dirty','error'].includes(state.status)) throw Error('Watchlist is not editable');
     const draft = stocks(value);
+    // The server refuses full-list saves while any alert is on; this form never changes alert consent.
+    if (state.stocks.some(s => s.alertsEnabled)) throw Error('Turn off email alerts before editing, then reload.');
+    if (draft.some(s => s.alertsEnabled)) throw Error('Alerts cannot be enabled here');
     state = {...state,status:'dirty',draft}; emit();
   }
   async function save() {

@@ -1,5 +1,25 @@
 # Friends email alerts: current status
 
+## Current state, 2026-12-28 NZDT
+
+Main is `0b941b1`; the live build is `4d7c465` with friends alerts off. PR #28 would deploy `0738ddb` with alerts, enrolment and the schedule on. It is open and not run.
+
+### Review findings
+
+1. **PR #28 needs a new pin.** In `0738ddb` the watchlist client rejects any snapshot with an active alert, so turning on one alert makes that account's whole watchlist fail to load. The same change that adds this section fixes it; pin PR #28 to that merge or later. The list now stays visible but read-only while alerts are on.
+2. **429 bursts.** The app called the price Worker without a client address, so all visitors shared one 30 per minute limit. The app now forwards `CF-Connecting-IP` over the existing service binding. The shared upstream limit still applies. Not yet observed in production.
+3. **The legacy GitHub monitor misses alerts.** It is scheduled every 15 minutes on weekdays, but GitHub started it once or twice on most December days. It alerts only on bars up to 60 minutes old and still advances past older ones. Evidence: LUNR (target $10) had a daily low of $9.85 on 2026-12-24. `state/monitor.json` shows the target alert armed before and after that day, and no target event. Not fixed here because a fix changes which real alerts are sent.
+4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
+5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
+
+### Next steps
+
+1. Merge the fix, then re-pin PR #28 and set the four Worker secrets before any deploy.
+2. Decide how the legacy monitor should handle late crossings.
+3. Move the workflows off GitHub actions that target the retired Node 20 runtime (separate change across all workflows).
+
+Everything below is dated history.
+
 Checkpoint: 2026-12-08 NZDT, early morning (previous checkpoints 2026-12-07, 2026-12-01 and 2026-11-27). Main was at `3a6d379` when this was written (the squash merge of PR #15, after PR #14 as `c185b91`). This is a repository handover, not proof of production health. Verify the branch, commit and latest checks before relying on it.
 
 ## Revisions
