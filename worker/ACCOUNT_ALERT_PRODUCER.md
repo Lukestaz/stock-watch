@@ -8,7 +8,7 @@ Candidate GET/PUT /v1/alert-consent/email uses trusted injected session authenti
 
 Opt-in requires the current target and verified destination revision. A single D1 batch conditionally increments the watchlist revision using an internal ownership marker, updates the email flag, maintains the global email destination gate, advances a consent revision, sets an observation baseline and cancels prior pending email deliveries for that symbol. Existing WhatsApp flags are preserved but never enabled by this interface. Opting out of one symbol leaves other subscribed symbols working. Opt-out can succeed after destination verification is lost. Stale preconditions return a conflict without partial mutation. Repeated successful consent writes deliberately create a new revision/baseline; retries with an old revision fail rather than silently reenrol.
 
-The existing full-watchlist save rejects edits while any alerts are active. That guard remains: a future UI must offer explicit opt-out before target editing and must explain conflicts. Actual consent controls and session composition remain unfinished; the verification preview's alert buttons stay disabled.
+The full-watchlist save works while alerts are active and never changes consent. A changed target keeps its alert on, re-arms its monitor at the new target revision and supersedes pending deliveries for the old one. Removing a stock removes its alert; removing the last one also disables the destination. Actual consent controls and session composition remain unfinished; the verification preview's alert buttons stay disabled.
 
 ## Observation-to-private-queue evaluation
 

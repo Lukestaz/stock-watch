@@ -50,8 +50,7 @@ export function createWatchlistSync({fetcher = globalThis.fetch, changed = () =>
   function edit(value) {
     if (busy || !state.account || !['saved','dirty','error'].includes(state.status)) throw Error('Watchlist is not editable');
     const draft = stocks(value);
-    // The server refuses full-list saves while any alert is on; this form never changes alert consent.
-    if (state.stocks.some(s => s.alertsEnabled)) throw Error('Turn off email alerts before editing, then reload.');
+    // The server keeps existing alerts on across a save; this form never changes alert consent.
     if (draft.some(s => s.alertsEnabled)) throw Error('Alerts cannot be enabled here');
     state = {...state,status:'dirty',draft}; emit();
   }
