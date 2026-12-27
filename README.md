@@ -40,7 +40,7 @@ The retirement export tests and release workflow checks are separate additions. 
 
 Prices are delayed market observations, not executable quotes. Refreshing does not guarantee a newer observation. Keep cache freshness, observation time and failed lookup states distinct. Check a current broker quote independently before trading.
 
-Account watchlist edits do not enroll scheduled alerts. The legacy monitor uses `config/targets.json` and its configured notification destinations separately. Exactly-once delivery and actual notification receipt are not guaranteed; real channel tests require explicit approval. Share links and downloaded snapshots are not encrypted. Preserve unsaved drafts when resolving save conflicts rather than silently overwriting another device's changes.
+Account watchlist edits do not enroll scheduled alerts. The legacy monitor uses `config/targets.json` and its configured notification destinations separately. GitHub often starts it hours late, so a target hit it missed is still sent, labelled as a late alert, if the price is no more than 24 hours old. Exactly-once delivery and actual notification receipt are not guaranteed; real channel tests require explicit approval. Share links and downloaded snapshots are not encrypted. Preserve unsaved drafts when resolving save conflicts rather than silently overwriting another device's changes.
 
 ## Remaining release checks
 
