@@ -24,7 +24,8 @@ test.beforeEach(async({page,context})=>{
   }
   if(url.origin==='https://stock-watch-prices.lukestaz.workers.dev'&&url.pathname==='/v1/stock'){
    if(state.failPrices)return route.abort('failed');
-   const symbol=url.searchParams.get('symbol');
+   state.priceRequests=(state.priceRequests||0)+1;const symbol=url.searchParams.get('symbol');
+   if(state.cachedFor){const at=now-state.cachedFor;return json({symbol,fetchedAt:new Date(at).toISOString(),dataCutoff:new Date(at-16*60000).toISOString(),time:new Date(at-17*60000).toISOString(),price:11,history,alertsActive:false});}
    return json({symbol,fetchedAt:new Date(now).toISOString(),dataCutoff:cutoff,time,price:symbol==='LUNR'?state.price||11:17,history,alertsActive:false});
   }
   state.blocked.push(url.origin+url.pathname);return route.abort('blockedbyclient');
@@ -116,4 +117,9 @@ test('empty watchlist offers a way to add the first stock and duplicates are exp
  for(let i=0;i<2;i++){await search.fill('lunar');await page.locator('.watchlist-results button').click();await expect(page.locator('.watchlist-results button')).toHaveCount(0);await form.locator('input[type=number]').fill('9');await form.getByRole('button',{name:'Add stock',exact:true}).click();}
  await expect(form.getByText('LUNR is already on the watchlist.')).toBeVisible();expect(await saved(page)).toEqual({version:1,stocks:[{ticker:'LUNR',target:9}]});
  await expect(page.locator('.watchlist-empty')).toHaveCount(0);
+});
+test('automatic refreshes do not re-request prices the service cached earlier while the market is closed',async({page})=>{
+ const state=testState.get(page);state.cachedFor=3*3600000;await page.goto('/');await ready(page);const asked=state.priceRequests;expect(asked).toBeGreaterThan(0);
+ const feed=page.waitForResponse(r=>r.url().includes('/data.json'));await page.evaluate(()=>document.querySelector('#refresh').click());await feed;await ready(page);await page.waitForTimeout(300);expect(state.priceRequests).toBe(asked);
+ await refresh(page);await expect.poll(()=>state.priceRequests).toBe(asked*2);
 });

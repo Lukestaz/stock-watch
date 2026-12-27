@@ -39,7 +39,7 @@ Successful responses cache for five minutes and retain their original fetchedAt.
 
 CORS permits https://lukestaz.github.io. This is an origin, not a single repository path; CORS is not authentication and non-browser callers can forge Origin. The endpoint is intentionally public. Cloudflare Access would require redesigned frontend authentication.
 
-Rate limits: 30 requests/minute/client IP and 30 cache misses/minute/Cloudflare location. These are not strict global quotas. Cache misses make provider calls, including paginated history and recent minute data. Review provider redistribution terms, account plans and costs; no paid-plan upgrade is enabled by this patch.
+Rate limits: 120 requests/minute/client IP and 120 cache lookups/minute/Cloudflare location. These are not strict global quotas. Cache misses make provider calls, including paginated history and recent minute data. Review provider redistribution terms, account plans and costs; no paid-plan upgrade is enabled by this patch.
 
 ## Tests and verification
 

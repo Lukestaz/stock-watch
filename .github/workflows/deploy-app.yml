@@ -177,7 +177,10 @@ jobs:
           }
           assert.ok(passed,'Postdeployment health mismatch (friendsAlerts '+last+'). If alerts are not ready, check the Worker secrets GMAIL_USER, GMAIL_APP_PASSWORD, ALPACA_KEY and ALPACA_SECRET. No automatic rollback was performed.');
           for(const path of ['/','/account-signin.js','/account-alert-settings.mjs','/account-friends-email.mjs'])assert.ok((await get(path)).ok,'Asset unavailable: '+path);
-          for(const path of ['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'])assert.notEqual((await get(path)).status,503,'Alert route still unavailable: '+path);
+          for(const [method,path] of [['POST','/api/v1/alert-destination/email'],['POST','/api/v1/alert-destination/email/verify'],['GET','/api/v1/alert-consent/email']]){
+            const r=await fetch(process.env.APP_URL+path,{method,headers:{Origin:process.env.APP_URL,'Sec-Fetch-Site':'same-origin',...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:'{}'}:{}),redirect:'error',signal:AbortSignal.timeout(20000)});
+            assert.equal(r.status,401,'Alert route must ask a signed-out visitor to sign in: '+path+' returned '+r.status);
+          }
           assert.equal((await get('/api/v1/watchlist')).status,403,'Bare unauthenticated request must be refused by the origin check');
           assert.equal((await fetch(process.env.APP_URL+'/api/v1/watchlist',{headers:{'Sec-Fetch-Site':'same-origin'},redirect:'error',signal:AbortSignal.timeout(20000)})).status,401,'Same-origin unauthenticated request must return 401');
           const fund=await get('/api/v1/fund?series=simplicity:kiwisaver:high-growth');
