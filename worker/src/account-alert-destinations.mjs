@@ -1,4 +1,4 @@
-// Candidate routes only: not imported by the production runtime.
+// Alert destination routes. Loaded by the production runtime; inert unless the friends flags are on.
 const ROOT='/v1/alert-destination/email';
 const reply=(body,status)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'}});
 const exact=(body,key)=>body!==null&&typeof body==='object'&&!Array.isArray(body)&&Object.keys(body).length===1&&Object.hasOwn(body,key)&&typeof body[key]==='string';

@@ -1,4 +1,4 @@
-// Candidate private consent/event producer only: no provider calls or runtime imports.
+// Private consent/event producer; makes no provider calls. Loaded by the production runtime; inert unless the friends flags are on.
 const user=value=>typeof value==='string'&&value.length>0&&value.length<=256;
 const revision=value=>Number.isSafeInteger(value)&&value>=0&&value<Number.MAX_SAFE_INTEGER;
 const timestamp=value=>Number.isSafeInteger(value)&&value>0;

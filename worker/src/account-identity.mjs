@@ -38,7 +38,7 @@ export async function verifyGoogleIdToken(jwt,{clientId,nonce,keys,now=Math.floo
  }catch{throw Error('Invalid identity');}
 }
 // Keys must come from a trusted server-side Google JWKS loader, never request data.
-// This module adds no HTTP routes and is not imported by the public Worker.
+// This module adds no HTTP routes; the app Worker loads it for sign-in and sessions.
 export function createIdentityService({db,clientId,loadGoogleKeys,clock=()=>Math.floor(Date.now()/1000)}={}){
  if(typeof db?.batch!=='function'||typeof db?.prepare!=='function'||!clientId||typeof loadGoogleKeys!=='function')throw Error('Identity configuration required');
  const stmt=(sql,args)=>db.prepare(sql).bind(...args);

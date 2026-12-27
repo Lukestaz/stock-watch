@@ -1,4 +1,4 @@
-// Fully composed candidate only; production runtime does not import this module.
+// Composed verification service. Loaded by the production runtime; inert unless the friends flags are on.
 import {createIdentityService} from './account-identity.mjs';
 import {createAlertDestinationRoutes} from './account-alert-destinations.mjs';
 import {createD1AlertDestinationStore} from './account-alert-destination-store.mjs';
