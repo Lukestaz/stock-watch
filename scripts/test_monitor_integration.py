@@ -79,10 +79,32 @@ class MonitorIntegrationTests(unittest.TestCase):
             email.assert_not_called();wa.assert_not_called()
 
     def test_stale_and_invalid_bars_do_not_alert(self):
-        for bar in [self.bar(minutes=80),self.bar(low=True),self.bar(low=11,close=10),self.bar(minutes=-1)]:
+        for bar in [self.bar(minutes=60*24+5),self.bar(minutes=80,low=10.5,close=10.5),self.bar(low=True),self.bar(low=11,close=10),self.bar(minutes=-1)]:
             state,email,wa=self.run_monitor(bars=[bar])
             self.assertEqual(state['events'],{})
             email.assert_not_called();wa.assert_not_called()
+
+    def test_missed_target_sends_one_labelled_late_alert(self):
+        # Hit, recovery and second hit while the job was not running: only the newest is sent.
+        bars=[self.bar(minutes=600,low=9),self.bar(minutes=500,low=11,close=11),self.bar(minutes=300,low=9.5)]
+        state,email,wa=self.run_monitor(bars=bars)
+        self.assertEqual([e['low'] for e in state['events'].values()],[9.5])
+        email.assert_called_once();wa.assert_called_once()
+        self.assertIn('late alert',email.call_args.kwargs['subject']);self.assertIn('late alert',wa.call_args.args[0])
+        state,email,wa=self.run_monitor(state=state,bars=bars)
+        email.assert_not_called();wa.assert_not_called()
+
+    def test_fresh_hit_replaces_late_hit_from_same_run(self):
+        bars=[self.bar(minutes=300,low=9),self.bar(minutes=200,low=11,close=11),self.bar(minutes=20,low=9.5)]
+        state,email,wa=self.run_monitor(bars=bars)
+        self.assertEqual([e['low'] for e in state['events'].values()],[9.5])
+        email.assert_called_once();self.assertNotIn('late alert',email.call_args.kwargs['subject'])
+
+    def test_late_alert_expires_two_hours_after_it_was_found(self):
+        for minutes,status in [(30,'accepted'),(130,'expired')]:
+            event=self.event();event['time']=self.bar(minutes=400)['t'];event['late_found_at']=self.bar(minutes=minutes)['t']
+            state,email,wa=self.run_monitor(state={'stocks':{'ABC':reconcile_target({},10)},'events':{'old':event}})
+            self.assertEqual(state['events']['old']['email'],status)
 
     def test_failed_delivery_retries_same_event(self):
         state,email,wa=self.run_monitor(bars=[self.bar()],fail=True)
