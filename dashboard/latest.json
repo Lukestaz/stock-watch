@@ -2,31 +2,31 @@
   "schemaVersion": 1,
   "workflow": "Dashboard regression tests",
   "sourceBranch": "main",
-  "testedCommit": "ce36e3b100f467065411eb7a8ae63034d0113c34",
-  "runId": "52101004777",
-  "runNumber": "51",
+  "testedCommit": "2af2e8b9f407a8be9f7542fd5ddd564f48064d93",
+  "runId": "52104305087",
+  "runNumber": "53",
   "runAttempt": "1",
-  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52101004777",
-  "generatedAt": "2026-12-27T11:24:05.368Z",
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52104305087",
+  "generatedAt": "2026-12-27T11:53:28.534Z",
   "jobResult": "success",
   "outcome": "passed",
   "reportState": "available",
   "reportError": null,
   "counts": {
-    "passed": 90,
+    "passed": 101,
     "failed": 0,
     "flaky": 0,
-    "skipped": 2
+    "skipped": 1
   },
   "browsers": {
     "chromium-desktop": {
-      "passed": 45,
+      "passed": 51,
       "failed": 0,
       "flaky": 0,
-      "skipped": 1
+      "skipped": 0
     },
     "webkit-mobile": {
-      "passed": 45,
+      "passed": 50,
       "failed": 0,
       "flaky": 0,
       "skipped": 1
@@ -35,12 +35,8 @@
   "failures": [],
   "skips": [
     {
-      "browser": "chromium-desktop",
-      "title": "watchlist.spec.mjs > chart zoom and date selection survive data refresh"
-    },
-    {
       "browser": "webkit-mobile",
-      "title": "watchlist.spec.mjs > chart zoom and date selection survive data refresh"
+      "title": "watchlist.spec.mjs > a plain scroll over the chart does not zoom it"
     }
   ],
   "errors": []
