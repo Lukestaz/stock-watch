@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app c8e4129 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        description: 'Type DEPLOY stock-watch-app 2af2e8b ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: c8e4129c4fc7f8670de82a6648ad0e2bd21285e5
+      RELEASE_SHA: 2af2e8b9f407a8be9f7542fd5ddd564f48064d93
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app c8e4129 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 2af2e8b ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: c8e4129c4fc7f8670de82a6648ad0e2bd21285e5
+          ref: 2af2e8b9f407a8be9f7542fd5ddd564f48064d93
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
