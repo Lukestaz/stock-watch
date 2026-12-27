@@ -1,7 +1,7 @@
 const root=document.querySelector('#cards');
 const ns='http://www.w3.org/2000/svg';
 const style=document.createElement('style');
-style.textContent=`body .stock-proximity{background:transparent;border-radius:0;padding:0;margin:0 0 4px;font-size:.8rem}body .stock-proximity.near{background:transparent;color:#ffcf7b}body .stock-proximity.reached{background:transparent;color:#8ae9cc}body .stock-price-time{color:#b5c4da;font-size:.75rem;line-height:1.45;margin:0 0 8px}body .local-alert-status{font-size:.75rem;line-height:1.4;margin:4px 0 8px;color:#b5c4da}body .readout{min-height:1.5em;margin:8px 0 4px}body .chart-summary{font-size:.75rem;margin:2px 0}body .chart-options{margin-top:2px}body .chart text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:400;font-variant-numeric:tabular-nums}`;
+style.textContent=`body .stock-proximity{background:transparent;border-radius:0;padding:0;margin:0 0 4px;font-size:.8rem}body .stock-proximity.near{background:transparent;color:#ffcf7b}body .stock-proximity.reached{background:transparent;color:#8ae9cc}body .stock-price-time{color:#b5c4da;font-size:.75rem;line-height:1.45;margin:0 0 8px}body .local-alert-status{font-size:.75rem;line-height:1.4;margin:4px 0 8px;color:#b5c4da}body .readout{min-height:1.4em;font-size:.9rem;line-height:1.4;margin:0}body .chart-summary{font-size:.75rem;margin:2px 0}body .chart-options{margin-top:2px}body .chart text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:400;font-variant-numeric:tabular-nums}`;
 document.head.append(style);
 function axis(svg){
  if(svg.querySelector('[data-axis-polished]'))return;
@@ -33,10 +33,6 @@ function enhance(){
   if(chip&&!card.querySelector('.stock-price-time')){
    const parts=chip.textContent.split(' · '),index=parts.findIndex(t=>t.startsWith('Updated ')||t.startsWith('Close '));
    if(index>=0){const date=parts.splice(index,1)[0],p=document.createElement('p');p.className='stock-price-time';p.textContent=date.startsWith('Updated ')?date.replace(/^Updated /,'Price as of '):date+' · US trading date';chip.textContent=parts.join(' · ');chip.after(p);}
-  }
-  for(const note of card.querySelectorAll('.local-alert-status')){
-   const match=note.textContent.match(/^Personal target · scheduled alerts still use (.+)$/);
-   if(match)note.textContent='Scheduled alert target: '+match[1];
   }
  }
 }

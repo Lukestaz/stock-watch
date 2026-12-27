@@ -49,5 +49,5 @@ test('inline and expanded editor share the same draft',async({page})=>{
  await page.locator('.watchlist-tools').evaluate(panel=>panel.open=true);
  await expect(page.locator('.watchlist-row input')).toHaveValue('12.25');
  await page.locator('.watchlist-row input').fill('13.5');await expect(form(page).locator('input')).toHaveValue('13.5');
- await expect(form(page).getByRole('status')).toContainText('Scheduled alerts unchanged.');expect(await saved(page)).toEqual(initial);
+ await expect(form(page).getByRole('status')).not.toContainText('Scheduled alerts');expect(await saved(page)).toEqual(initial);
 });

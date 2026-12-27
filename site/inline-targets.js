@@ -1,6 +1,6 @@
 const root = document.querySelector('#cards');
 const style = document.createElement('style');
-style.textContent = `.inline-target-toggle{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-align:left;min-height:44px}.inline-target-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}.inline-target-form[hidden]{display:none}.inline-target-form input{width:8rem;min-height:44px}.inline-target-form button{min-height:44px}.inline-target-form p{flex-basis:100%;margin:0;font-size:.8rem;color:#b5c4da}.inline-target-toggle:focus-visible{outline:2px solid #72e0c0;outline-offset:4px}`;
+style.textContent = `.inline-target-toggle{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-align:left;min-height:44px}.inline-target-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}.inline-target-form[hidden]{display:none}.inline-target-form input{width:8rem;min-height:44px}.inline-target-form button{min-height:44px}.inline-target-form p{flex-basis:100%;margin:0;font-size:.8rem;color:#b5c4da}.inline-target-toggle:disabled{opacity:1;cursor:not-allowed}.inline-target-toggle:focus-visible{outline:2px solid #72e0c0;outline-offset:4px}`;
 document.head.append(style);
 
 function rowFor(symbol) {
@@ -75,9 +75,11 @@ function enhance() {
     if (input.value !== source.input.value) input.value = source.input.value;
     const paused = source.input.disabled || source.save.disabled;
     lock(toggle, paused);
+    const why = paused ? 'Target editing is paused. See Manage watchlist for the reason.' : '';
+    if (toggle.title !== why) toggle.title = why;
     for (const control of form.querySelectorAll('input,button')) lock(control, paused);
     const message = document.querySelector('.watchlist-message')?.textContent || '';
-    setText(form.querySelector('[role=status]'), (message ? message + ' ' : '') + 'Scheduled alerts unchanged.');
+    setText(form.querySelector('[role=status]'), message);
   }
 }
 new MutationObserver(enhance).observe(document.body, {childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});

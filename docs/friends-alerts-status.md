@@ -14,6 +14,14 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
 5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
 
+### UI and usability changes, 2026-12-28 (front end only, not deployed when written)
+
+- The Account panel hides email setup once an address is verified, and each stock card has an email alert button for signed-in users.
+- Alert and watchlist changes now refresh each other, so no manual reload is needed.
+- Copy no longer says scheduled alerts are inactive or unchanged.
+- Asking for a code for a different address warns first that it pauses current alerts.
+- Still limited: one active alert locks editing for the whole list, because the account API refuses full-list saves while any alert is on. Lifting this needs a server change.
+
 ### Next steps
 
 1. Check the first scheduled runs for CPU limit errors.
