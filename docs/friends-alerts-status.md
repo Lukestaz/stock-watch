@@ -2,11 +2,13 @@
 
 ## Current state, 2026-12-28 NZDT
 
-Live build when this was written: `2af2e8b` (PR #32), deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. Before that, `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
+Live build when this was written: `325e861` (PR #36). Before it, `2af2e8b` (PR #32) was deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
 
-**Alerts could not be used in either build.** The flags were on and `/api/health` reported ready, but every alert settings request returned HTTP 500. The code used `redirect:'error'`, which Node accepts and the Workers runtime rejects. The scheduled price check used the same option and would have failed too. The post-deploy check only asserted that the routes were not 503, so a 500 passed.
+**Alerts could not be used in `c8e4129` or `2af2e8b`.** The flags were on and `/api/health` reported ready, but every alert settings request returned HTTP 500. The code used `redirect:'error'`, which Node accepts and the Workers runtime rejects. The scheduled price check used the same option and would have failed too. The post-deploy check only asserted that the routes were not 503, so a 500 passed.
 
-### Fix (tested, not deployed when written)
+### Fix (PR #36, live in `325e861`)
+
+Deployed 2026-12-28 with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52106856619. Signed out, all three alert routes returned 401 and 40 price requests in a row returned 200.
 
 - Outgoing requests use `redirect:'manual'` and treat a redirect as a failure. A test bans the rejected option from Worker code.
 - Reading or changing alert settings has its own allowance of 60 a minute. It previously shared the 5 a minute email registration allowance.
@@ -20,7 +22,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 
 ### Review findings
 
-1. **Watchlist failed to load with an active alert.** Fixed in PR #29. The list stays visible but read-only while alerts are on. PR #28 now pins a release that has the fix.
+1. **Watchlist failed to load with an active alert.** Fixed in PR #29. The list stayed read-only while alerts were on until the change described below. PR #28 now pins a release that has the fix.
 2. **429 bursts.** The app called the price Worker without a client address, so all visitors shared one 30 per minute limit. The app now forwards `CF-Connecting-IP` over the existing service binding. The shared upstream limit still applies. Not yet observed in production.
 3. **The legacy GitHub monitor misses alerts.** It is scheduled every 15 minutes on weekdays, but GitHub started it once or twice on most December days. It alerts only on bars up to 60 minutes old and still advances past older ones. Evidence: LUNR (target $10) had a daily low of $9.85 on 2026-12-24. `state/monitor.json` shows the target alert armed before and after that day, and no target event. PR #30 now sends missed target hits for up to 24 hours, labelled as late. Longer gaps can still miss hits.
 4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
@@ -32,7 +34,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 - Alert and watchlist changes now refresh each other, so no manual reload is needed.
 - Copy no longer says scheduled alerts are inactive or unchanged.
 - Asking for a code for a different address warns first that it pauses current alerts.
-- Still limited: one active alert locks editing for the whole list, because the account API refuses full-list saves while any alert is on. Lifting this needs a server change.
+- Lists can be edited while alerts are on (tested, not deployed when written). Changing a target keeps that alert on, re-arms it at the new price and drops emails queued for the old target. Other alerts are untouched. Removing a stock turns its alert off, and undo restores the stock with its alert off. Before this, one active alert locked the whole list. No migration.
 
 ### Next steps
 

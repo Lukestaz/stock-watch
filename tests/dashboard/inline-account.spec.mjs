@@ -24,7 +24,7 @@ async function fixture(page){
      if(state.hold)await new Promise(resolve=>{state.release=resolve;});
      if(state.putStatus!==200)return reply({error:'Synthetic save rejection'},state.putStatus);
      if(body.expectedRevision!==state.revision)return reply({error:'Conflict'},409);
-     state.stocks=body.stocks;state.revision++;
+     state.stocks=body.stocks.map(s=>({...s,alertsEnabled:state.stocks.some(x=>x.symbol===s.symbol&&x.alertsEnabled)}));state.revision++;
     }
     return reply({revision:state.revision,stocks:state.stocks},200,{'X-Watchlist-Account':state.account});
    }
@@ -90,22 +90,22 @@ test('forced account transition discards previous inline draft and private cards
  await expect(card(page,'FLY').locator('.stock-target')).toContainText('$20.00');await expect(card(page)).toHaveCount(0);
  expect(state.puts).toHaveLength(0);await expect(page.locator('.watchlist-row input')).toHaveValue('20');
 });
-test('active email alerts keep the account list visible and lock editing until they are off',async({page})=>{
- const state=states.get(page);state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:true}];state.revision=1;await page.reload();
- const message=page.locator('.watchlist-message');
- await expect(message).toContainText('Email alerts are on for LUNR.');await expect(card(page).locator('.stock-target')).toContainText('$10.00');
- await expect(draft(page)).toBeDisabled();await expect(card(page).locator('.inline-target-toggle')).toBeDisabled();
- state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:false}];state.revision=2;
- await page.locator('.watchlist-tools').evaluate(panel=>panel.open=true);await page.getByRole('button',{name:'Reload account list',exact:true}).click();
- await expect(message).toContainText('Saved to account.');await expect(draft(page)).toBeEnabled();expect(state.puts).toHaveLength(0);
+test('targets stay editable while an alert is on, and removing the stock says its alert ends',async({page})=>{
+ const state=states.get(page);state.friends=true;state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:true},{symbol:'FLY',target:7,alertsEnabled:false}];state.revision=1;await page.reload();
+ const message=page.locator('.watchlist-message'),alert=name=>card(page).getByRole('button',{name});
+ await expect(message).toContainText('Alerts stay on when you change a target.');await expect(draft(page)).toBeEnabled();
+ await edit(page);await editor(page).locator('input').press('Enter');await expect(card(page).locator('.stock-target')).toContainText('$12.25');await expect(alert(/^Email alert on for LUNR/)).toBeVisible();
+ expect(state.puts[0].body.stocks[0]).toEqual({symbol:'LUNR',target:12.25,alertsEnabled:false});
+ await page.locator('.watchlist-tools').evaluate(panel=>panel.open=true);await page.getByRole('button',{name:'Remove LUNR',exact:true}).click();await expect(card(page)).toHaveCount(0);
+ await page.getByRole('button',{name:'Undo remove LUNR (its alert stays off)',exact:true}).click();await expect(alert(/^Email alert off for LUNR/)).toBeVisible();expect(state.puts).toHaveLength(3);
 });
 test('email alerts open from the card and stay in step with the watchlist without manual reloads',async({page})=>{
  const state=states.get(page);state.friends=true;await page.reload();const message=page.locator('.watchlist-message'),panel=page.locator('#account-panel');
  await expect(message).toContainText('Saved to account.');const open=card(page).getByRole('button',{name:/^Email alert off for LUNR/});await open.click();
  await expect(panel).toBeVisible();await expect(panel.getByLabel('Email address')).toBeHidden();
  await panel.getByRole('button',{name:'Turn on email alert for LUNR',exact:true}).click();
- await expect(message).toContainText('Email alerts are on for LUNR.');await expect(card(page).getByRole('button',{name:/^Email alert on for LUNR/})).toBeVisible();await expect(card(page).locator('.inline-target-toggle')).toBeDisabled();
+ await expect(message).toContainText('Alerts stay on when you change a target.');await expect(card(page).getByRole('button',{name:/^Email alert on for LUNR/})).toBeVisible();await expect(card(page).locator('.inline-target-toggle')).toBeEnabled();
  await panel.getByRole('button',{name:'Turn off email alert for LUNR',exact:true}).click();
  await expect(message).toContainText('Saved to account.');await edit(page);await editor(page).locator('input').press('Enter');await expect(card(page).locator('.stock-target')).toContainText('$12.25');
- await panel.getByRole('button',{name:'Turn on email alert for LUNR',exact:true}).click();await expect(message).toContainText('Email alerts are on for LUNR.');expect(state.puts).toHaveLength(1);
+ await panel.getByRole('button',{name:'Turn on email alert for LUNR',exact:true}).click();await expect(message).toContainText('Alerts stay on when you change a target.');expect(state.puts).toHaveLength(1);
 });

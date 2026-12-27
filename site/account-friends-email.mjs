@@ -71,7 +71,6 @@ export function mountFriendsEmailSettings({root,session,enrollmentAvailable=fals
    toggle.disabled=busy||(!stock.emailEnabled&&(!verified||!canEnroll||pausedOthers(state,stock.symbol)));
    toggle.onclick=()=>{if(unsaved()){status.textContent='Save or discard pending watchlist edits first.';return;}void act(()=>consent.save(stock.symbol,!stock.emailEnabled));};row.append(toggle);list.append(row);
   }
-  if(selected.length)list.append(make('p','Targets are locked while any alert is on.'));
  }
  async function act(action){
   if(!signedIn||busy)return;busy=true;const attempt=version;render();status.textContent='Working…';
