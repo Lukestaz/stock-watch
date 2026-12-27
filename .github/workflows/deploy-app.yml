@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app 0738ddb ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        description: 'Type DEPLOY stock-watch-app c8e4129 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: 0738ddbeb3279ed84c79a792e08927401a360508
+      RELEASE_SHA: c8e4129c4fc7f8670de82a6648ad0e2bd21285e5
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 0738ddb ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app c8e4129 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: 0738ddbeb3279ed84c79a792e08927401a360508
+          ref: c8e4129c4fc7f8670de82a6648ad0e2bd21285e5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -120,6 +120,40 @@ jobs:
           except Exception:
               sys.exit('Schema preflight failed. No deployment or migrations performed; raw provider errors suppressed.')
           PY
+      - name: Require app Worker alert secrets, copying only missing ones from repository secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c4814713eafd41ae857b9a8097610df6
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json,os,sys,urllib.request
+          names=['GMAIL_USER','GMAIL_APP_PASSWORD','ALPACA_KEY','ALPACA_SECRET']
+          url='https://api.cloudflare.com/client/v4/accounts/'+os.environ['CLOUDFLARE_ACCOUNT_ID']+'/workers/scripts/stock-watch-app/secrets'
+          def call(method,body=None):
+              request=urllib.request.Request(url,method=method,data=None if body is None else json.dumps(body).encode(),headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Content-Type':'application/json'})
+              with urllib.request.urlopen(request,timeout=30) as response:
+                  result=json.load(response)
+              assert result.get('success') is True
+              return result['result']
+          try:
+              present={x['name'] for x in call('GET')}
+          except Exception:
+              sys.exit('Could not read Worker secret names. App not deployed; raw provider errors suppressed.')
+          missing=[n for n in names if n not in present]
+          absent=[n for n in missing if not os.environ.get(n,'').strip()]
+          if absent:
+              sys.exit('App not deployed and no secrets copied. Missing from both the Worker and repository secrets: '+', '.join(absent))
+          for name in missing:
+              try:
+                  call('PUT',{'name':name,'text':os.environ[name],'type':'secret_text'})
+              except Exception:
+                  sys.exit('Could not copy '+name+'. App not deployed; raw provider errors suppressed.')
+          print('Already on the Worker: '+(', '.join(n for n in names if n in present) or 'none')+'. Copied: '+(', '.join(missing) or 'none'))
+          PY
       - name: Deploy pinned app with email alerts, enrolment and the 15-minute weekday cron on
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -173,5 +207,5 @@ jobs:
           }
           const bulkPreflight=await fetch(process.env.APP_URL+'/api/public/v1/funds',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.equal(bulkPreflight.status,204,'Public bulk fund route preflight must return 204');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app cron */15 13-21 * * 1-5 (UTC) registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. No migrations, provider-secret changes or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app cron */15 13-21 * * 1-5 (UTC) registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. Missing alert secrets, if any, were copied from repository secrets before deployment. No migrations or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
           JS
