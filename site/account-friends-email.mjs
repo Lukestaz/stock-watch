@@ -36,25 +36,29 @@ export function createEmailConsentClient({fetcher=globalThis.fetch}={}){
   return run('PUT',{symbol,enabled,expectedWatchlistRevision:state.revision,expectedTargetRevision:stock.targetRevision,expectedDestinationRevision:state.destination?.revision??null});
  }};
 }
-export function mountFriendsEmailSettings({root,session,enrollmentAvailable=false,fetcher=globalThis.fetch}={}){
+export function mountFriendsEmailSettings({root,session,enrollmentAvailable=false,fetcher=globalThis.fetch,saved=()=>{}}={}){
  const doc=root.ownerDocument,consent=createEmailConsentClient({fetcher}),verification=createVerificationClient({fetcher});
  const make=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
  const panel=make('section');panel.setAttribute('aria-label','Email stock alerts');
- const title=make('h2','Email stock alerts'),note=make('p','Verify your email, then choose alerts for each saved stock. Uses delayed data. Turn off alerts before editing your watchlist; reload the editor after changing alert settings.');
+ const title=make('h2','Email stock alerts'),note=make('p','Get an email when a stock reaches its target. Prices are delayed by at least 15 minutes.');
  const email=make('input');email.type='email';email.maxLength=254;email.autocomplete='email';
  const emailLabel=make('label','Email address ');emailLabel.append(email);
  const token=make('input');token.type='text';token.maxLength=64;token.autocomplete='one-time-code';
  const tokenLabel=make('label','Verification code ');tokenLabel.append(token);
  const button=text=>{const b=make('button',text);b.type='button';return b;};
  const send=button('Send verification code'),verify=button('Verify email'),refresh=button('Refresh alert settings'),status=make('p'),list=make('div');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- panel.append(title,note,emailLabel,send,tokenLabel,verify,refresh,status,list);root.append(panel);
+ const setup=make('div'),emailStep=make('div'),codeStep=make('div'),change=button('Use a different email');panel.className='email-alerts';setup.className='alert-setup';emailStep.className=codeStep.className='alert-step';status.className='alert-status';
+ emailStep.append(emailLabel,send);codeStep.append(tokenLabel,verify);setup.append(emailStep,codeStep);panel.append(title,note,setup,status,list,change,refresh);root.append(panel);let changing=false;
+ email.onkeydown=e=>{if(e.key==='Enter'&&!send.disabled){e.preventDefault();send.onclick();}};token.onkeydown=e=>{if(e.key==='Enter'&&!verify.disabled){e.preventDefault();verify.onclick();}};
+ change.onclick=()=>{changing=!changing;render();if(changing)email.focus?.();};
  let signedIn=false,busy=false,version=0,canEnroll=enrollmentAvailable===true;
- const messages={loaded:'Choose each stock’s email setting. Opt-in waits for a new delayed observation.',saved:'Saved. Reload the watchlist editor before editing targets.',sent:'Check your inbox for the latest verification code.',verified:'Email verified. Choose stocks below; alerts are not enabled automatically.',conflict:'Account, target or settings changed. Refresh before saving.','account-changed':'Account changed. Check account sign-in before continuing.','paused-selection':'Turn off the other paused stock selections before enabling or resuming this stock.','capacity-full':'Email alerts are at capacity right now, so this stock was not turned on. Your settings are unchanged; try again later.','signed-out':'Session expired. Check account sign-in.','rate-limited':'Too many requests. Wait before trying again.',invalid:'Check your email address or verification code.',unavailable:'Email alerts unavailable. Check your inbox before requesting another code.'};
+ const messages={loaded:'',saved:'Saved. A new alert starts from the next price update.',sent:'Check your inbox for the latest verification code.',verified:'Email verified. Now turn on the stocks you want.',conflict:'Your list or settings changed. Refresh alert settings and try again.','account-changed':'Account changed. Check account sign-in before continuing.','paused-selection':'Turn off the other paused stock selections before enabling or resuming this stock.','capacity-full':'Email alerts are at capacity right now, so this stock was not turned on. Your settings are unchanged; try again later.','signed-out':'Session expired. Check account sign-in.','rate-limited':'Too many requests. Wait before trying again.',invalid:'Check your email address or verification code.',unavailable:'Email alerts unavailable. Check your inbox before requesting another code.'};
  const unsaved=()=>typeof session.hasUnsaved==='function'&&session.hasUnsaved();
  function render(){
-  for(const n of [email,token,send,verify,refresh])n.disabled=!signedIn||busy;
-  list.replaceChildren();if(!signedIn)return;const state=consent.view();if(!state)return;
-  const verified=state.destination?.verified===true;list.append(make('p',verified?'Email verified.':'Verify an email before turning alerts on.'));
+  for(const n of [email,token,send,verify,refresh,change])n.disabled=!signedIn||busy;
+  const state=signedIn?consent.view():null;setup.hidden=!state||(state.destination?.verified===true&&!changing);change.hidden=state?.destination?.verified!==true;change.textContent=changing?'Keep current email':'Use a different email';refresh.hidden=!signedIn||!!state;
+  list.replaceChildren();if(!state)return;
+  const verified=state.destination?.verified===true;if(changing)list.append(make('p','Sending a code to a new email pauses your alerts until you verify it and turn them back on.'));if(!verified)list.append(make('p','Verify your email first, then turn on the stocks you want.'));if(!state.stocks.length)list.append(make('p','Add a stock to your watchlist to set up an alert.'));
   if(!canEnroll)list.append(make('p','New alert enrolment is paused. Existing alerts can still be turned off.'));
   const selected=state.stocks.filter(x=>x.emailEnabled);
   if(state.destination?.enabled!==true&&selected.length>1)list.append(make('p','Multiple stock selections are paused. Turn off the paused selections, then explicitly turn on each stock you want.'));
@@ -63,21 +67,23 @@ export function mountFriendsEmailSettings({root,session,enrollmentAvailable=fals
    resume.onclick=()=>{if(unsaved()){status.textContent='Save or discard pending watchlist edits first.';return;}void act(()=>consent.save(selected[0].symbol,true));};list.append(resume);
   }
   for(const stock of state.stocks){
-   const row=make('p',stock.symbol+' · Email alerts '+(stock.emailEnabled?(verified&&state.destination?.enabled===true?'ON':'PAUSED'):'OFF')+' '),toggle=button(stock.emailEnabled?'Turn off':'Turn on');
-   toggle.disabled=busy||unsaved()||(!stock.emailEnabled&&(!verified||!canEnroll||pausedOthers(state,stock.symbol)));
+   const label=stock.emailEnabled?(verified&&state.destination?.enabled===true?'On':'Paused'):'Off',row=make('div'),mark=make('span',label),toggle=button(stock.emailEnabled?'Turn off':'Turn on');row.className='alert-row';mark.className='alert-state alert-state-'+label.toLowerCase();toggle.setAttribute('aria-label',toggle.textContent+' email alert for '+stock.symbol);row.append(make('strong',stock.symbol),mark);
+   toggle.disabled=busy||(!stock.emailEnabled&&(!verified||!canEnroll||pausedOthers(state,stock.symbol)));
    toggle.onclick=()=>{if(unsaved()){status.textContent='Save or discard pending watchlist edits first.';return;}void act(()=>consent.save(stock.symbol,!stock.emailEnabled));};row.append(toggle);list.append(row);
   }
+  if(selected.length)list.append(make('p','Targets are locked while any alert is on.'));
  }
  async function act(action){
   if(!signedIn||busy)return;busy=true;const attempt=version;render();status.textContent='Working…';
   const result=await action(attempt);if(attempt!==version||result.kind==='stale')return;
-  busy=false;status.textContent=messages[result.kind]||messages.unavailable;
+  busy=false;status.textContent=messages[result.kind]??messages.unavailable;
   if(result.kind==='signed-out'||result.kind==='account-changed'){version++;signedIn=false;consent.reset();verification.reset();email.value=token.value='';}
-  render();
+  if(result.kind==='verified')changing=false;
+  render();if(result.kind==='saved')saved();
  }
  send.onclick=()=>void act(async attempt=>{const r=await verification.register(email.value);if(attempt!==version)return {kind:'stale'};if(r.kind==='signed-out'||r.kind==='account-changed')return r;const loaded=await consent.load();return loaded.kind==='loaded'?r:loaded;});
  verify.onclick=()=>void act(async attempt=>{const r=await verification.verify(token.value);if(attempt!==version)return {kind:'stale'};if(r.kind!=='verified')return r;token.value='';const loaded=await consent.load();return loaded.kind==='loaded'?{kind:'verified'}:loaded;});
  refresh.onclick=()=>void act(()=>consent.load());
- const unsubscribe=session.subscribe(value=>{version++;consent.reset();verification.reset();email.value=token.value='';busy=false;signedIn=value==='signed-in';status.textContent=signedIn?'Loading alert settings…':'Sign in to manage email alerts.';render();if(signedIn)void act(()=>consent.load());});
- return {setEnrollmentAvailable(value){canEnroll=value===true;render();},destroy(){version++;consent.reset();verification.reset();unsubscribe();panel.remove();}};
+ const unsubscribe=session.subscribe(value=>{version++;consent.reset();verification.reset();email.value=token.value='';busy=changing=false;signedIn=value==='signed-in';status.textContent=signedIn?'Loading alert settings…':'Sign in to manage email alerts.';render();if(signedIn)void act(()=>consent.load());});
+ return {watchlistRevision(value){const known=consent.view();if(known&&known.revision!==value)void act(()=>consent.load());},setEnrollmentAvailable(value){canEnroll=value===true;render();},destroy(){version++;consent.reset();verification.reset();unsubscribe();panel.remove();}};
 }

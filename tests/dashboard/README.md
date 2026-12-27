@@ -18,7 +18,7 @@ Playwright is pinned directly; no dependency lockfile is included, so transitive
 
 Coverage: saved targets/order after reload, unsaved drafts across data refresh, Replace/Merge/Cancel imports, duplicate-target merge precedence, invalid ticker/negative-target guards, retained quotes after lookup failure, and catalogue listing names. Invalid-input tests deliberately dispatch submit to exercise application validation rather than relying solely on native input constraints.
 
-Chart zoom/date preservation is marked fixme because it is a reported low-priority bug; a skipped test is not evidence it passes. Live provider availability, notification delivery, production deployments and comprehensive visual layout are outside this suite.
+Also covered: chart range, inspected day and open options across a refresh, no card rebuild or focus loss when data is unchanged, page scroll over a chart, undo after removing a stock, the empty list, duplicate tickers, and email alerts staying in step with the account watchlist. The scroll test is skipped in mobile WebKit, which has no mouse wheel. Live provider availability, notification delivery, production deployments and comprehensive visual layout are outside this suite.
 
 ## Readable CI outcomes
 

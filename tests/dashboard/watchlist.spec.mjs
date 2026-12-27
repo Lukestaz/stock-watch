@@ -9,12 +9,12 @@ async function refresh(page){const button=page.locator('header #refresh');await 
 async function editor(page){const panel=page.locator('.watchlist-tools');if(!await panel.evaluate(n=>n.open))await panel.locator(':scope > summary').click();}
 const testState=new WeakMap();
 test.beforeEach(async({page,context})=>{
- const state={failPrices:false,blocked:[],errors:[]};testState.set(page,state);
+ const state={now:Date.now(),failPrices:false,blocked:[],errors:[]};testState.set(page,state);
  page.on('pageerror',e=>state.errors.push(e.message));
  await context.addInitScript(({key,value})=>{if(location.origin==='http://127.0.0.1:4173'&&!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},{key:KEY,value:initial});
  await context.route('**/*',async route=>{
   const url=new URL(route.request().url());
-  const now=Date.now(),time=new Date(now-17*60000).toISOString(),cutoff=new Date(now-16*60000).toISOString();
+  const now=state.now,time=new Date(now-17*60000).toISOString(),cutoff=new Date(now-16*60000).toISOString();
   const history=Array.from({length:8},(_,i)=>({t:new Date(Date.UTC(2020,0,i+2)).toISOString(),c:20-i,l:19-i}));
   const json=body=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});
   if(url.origin==='http://127.0.0.1:4173'){
@@ -25,7 +25,7 @@ test.beforeEach(async({page,context})=>{
   if(url.origin==='https://stock-watch-prices.lukestaz.workers.dev'&&url.pathname==='/v1/stock'){
    if(state.failPrices)return route.abort('failed');
    const symbol=url.searchParams.get('symbol');
-   return json({symbol,fetchedAt:new Date(now).toISOString(),dataCutoff:cutoff,time,price:symbol==='LUNR'?11:17,history,alertsActive:false});
+   return json({symbol,fetchedAt:new Date(now).toISOString(),dataCutoff:cutoff,time,price:symbol==='LUNR'?state.price||11:17,history,alertsActive:false});
   }
   state.blocked.push(url.origin+url.pathname);return route.abort('blockedbyclient');
  });
@@ -81,4 +81,39 @@ test('listing names appear under ticker headings',async({page})=>{
  await page.goto('/');await ready(page);
  await expect(page.locator('.stock-listing-name')).toHaveText(Object.values(names));
 });
-test.fixme('chart zoom and date selection survive data refresh',async()=>{});
+test('chart range, inspected day and open options survive a refresh with new prices',async({page})=>{
+ await page.goto('/');await ready(page);const card=page.locator('#cards article').first();
+ await card.getByRole('button',{name:'1Y',exact:true}).click();await card.locator('.chart-options > summary').click();
+ await card.locator('svg.chart').focus();await card.locator('svg.chart').press('ArrowLeft');await expect(card.locator('.readout')).toContainText('8 Jan 2020');
+ await card.evaluate(n=>{n.dataset.old='true';});testState.get(page).price=10.5;await refresh(page);
+ await expect(card.locator('.stock-value')).toHaveText('$10.50');await expect(card).not.toHaveAttribute('data-old','true');
+ await expect(card.getByRole('button',{name:'1Y',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(card.locator('.readout')).toContainText('8 Jan 2020');await expect(card.locator('.chart-options')).toHaveAttribute('open','');
+});
+test('refresh without new data keeps the same cards and keyboard focus',async({page})=>{
+ await page.goto('/');await ready(page);const toggle=page.getByRole('button',{name:'Edit LUNR target',exact:true});
+ await page.locator('#cards article').first().evaluate(n=>{n.dataset.kept='true';});await toggle.focus();
+ await page.evaluate(()=>document.querySelector('#refresh').click());await expect(page.locator('#price-refresh-status')).toContainText('no new prices');
+ await expect(page.locator('#cards article').first()).toHaveAttribute('data-kept','true');await expect(toggle).toBeFocused();
+});
+test('a plain scroll over the chart does not zoom it',async({page,browserName})=>{
+ test.skip(browserName==='webkit','Mouse wheel is not available in mobile WebKit');
+ await page.setViewportSize({width:900,height:500});await page.goto('/');await ready(page);
+ const area=page.locator('.chart-hit-area').first(),dates=()=>page.locator('.chart-options').first().locator('input[type=date]').evaluateAll(nodes=>nodes.map(n=>n.value).join());const before=await dates();
+ await area.hover();await page.mouse.wheel(0,150);await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(0);expect(await dates()).toBe(before);
+ await area.hover();await page.keyboard.down('Control');await page.mouse.wheel(0,-300);await page.keyboard.up('Control');await expect.poll(dates).not.toBe(before);
+});
+test('removed stock can be restored in place',async({page})=>{
+ await page.goto('/');await ready(page);await editor(page);
+ await page.getByRole('button',{name:'Remove LUNR',exact:true}).click();await expect.poll(async()=>(await saved(page)).stocks.map(s=>s.ticker)).toEqual(['FLY']);
+ await page.getByRole('button',{name:'Undo remove LUNR',exact:true}).click();await expect.poll(()=>saved(page)).toEqual(initial);
+});
+test('empty watchlist offers a way to add the first stock and duplicates are explained',async({page})=>{
+ await page.goto('/');await ready(page);await editor(page);
+ for(const name of ['Remove LUNR','Remove FLY'])await page.getByRole('button',{name,exact:true}).click();
+ await page.getByRole('button',{name:'Add your first stock',exact:true}).click();const search=page.locator('.watchlist-tools input[type=search]');await expect(search).toBeFocused();
+ const form=page.locator('.watchlist-tools form');
+ for(let i=0;i<2;i++){await search.fill('lunar');await page.locator('.watchlist-results button').click();await expect(page.locator('.watchlist-results button')).toHaveCount(0);await form.locator('input[type=number]').fill('9');await form.getByRole('button',{name:'Add stock',exact:true}).click();}
+ await expect(form.getByText('LUNR is already on the watchlist.')).toBeVisible();expect(await saved(page)).toEqual({version:1,stocks:[{ticker:'LUNR',target:9}]});
+ await expect(page.locator('.watchlist-empty')).toHaveCount(0);
+});

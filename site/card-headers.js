@@ -39,7 +39,7 @@ function enhance(){
   if(price!==null){const distance=(price/target-1)*100;parts.push(Math.abs(distance)<.05?'At target':Math.abs(distance).toFixed(1)+'% '+(distance<0?'below':'above')+' target');if(distance<=0)proximityClass+=' reached';else if(distance<=5)proximityClass+=' near';}
   else parts.push('Awaiting price');
   const dateLabel=readableDate(timestamp,daily);if(dateLabel)parts.push(dateLabel);
-  const chip=element('p',parts.join(' · '),proximityClass);row.after(chip);
+  const chip=element('p',parts.join(' · '),proximityClass);const alert=card.querySelector('.card-alert');(alert&&row.nextElementSibling===alert?alert:row).after(chip);
   if(failed)chip.after(element('p','Update failed','stock-update-error'));
   card.dataset.headerEnhanced='true';
  }

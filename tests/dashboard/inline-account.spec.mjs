@@ -16,7 +16,7 @@ async function fixture(page){
   const history=[{t:'2020-01-02T00:00:00Z',c:11,l:10}];
   const reply=(body,status=200,headers={})=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(body)});
   if(u.origin===APP){
-   if(u.pathname==='/api/health')return reply({ok:true,mode:'account-preview',database:{bound:true,ready:true}});
+   if(u.pathname==='/api/health')return reply({ok:true,mode:'account-preview',database:{bound:true,ready:true},...(state.friends?{friendsAlerts:{verificationReady:true,enrollmentAvailable:true}}:{})});
    if(u.pathname==='/api/v1/watchlist'){
     if(!state.signedIn)return reply({error:'Sign in required'},401);
     if(request.method()==='PUT'){
@@ -27,6 +27,10 @@ async function fixture(page){
      state.stocks=body.stocks;state.revision++;
     }
     return reply({revision:state.revision,stocks:state.stocks},200,{'X-Watchlist-Account':state.account});
+   }
+   if(state.friends&&u.pathname==='/api/v1/alert-consent/email'){
+    if(request.method()==='PUT'){const body=request.postDataJSON();if(body.expectedWatchlistRevision!==state.revision)return reply({error:'Conflict'},409);state.stocks=state.stocks.map(s=>s.symbol===body.symbol?{...s,alertsEnabled:body.enabled}:s);state.revision++;return reply({revision:state.revision,enabled:body.enabled});}
+    return reply({revision:state.revision,destination:{revision:1,verified:true,enabled:state.stocks.some(s=>s.alertsEnabled)},stocks:state.stocks.map(s=>({symbol:s.symbol,targetRevision:0,emailEnabled:s.alertsEnabled}))},200,{'X-Watchlist-Account':state.account});
    }
    if(u.pathname==='/api/v1/auth/start')return reply({nonce:'a'.repeat(64)});
    if(u.pathname==='/api/v1/auth/logout'){state.signedIn=false;return reply({ok:true});}
@@ -94,4 +98,14 @@ test('active email alerts keep the account list visible and lock editing until t
  state.stocks=[{symbol:'LUNR',target:10,alertsEnabled:false}];state.revision=2;
  await page.locator('.watchlist-tools').evaluate(panel=>panel.open=true);await page.getByRole('button',{name:'Reload account list',exact:true}).click();
  await expect(message).toContainText('Saved to account.');await expect(draft(page)).toBeEnabled();expect(state.puts).toHaveLength(0);
+});
+test('email alerts open from the card and stay in step with the watchlist without manual reloads',async({page})=>{
+ const state=states.get(page);state.friends=true;await page.reload();const message=page.locator('.watchlist-message'),panel=page.locator('#account-panel');
+ await expect(message).toContainText('Saved to account.');const open=card(page).getByRole('button',{name:/^Email alert off for LUNR/});await open.click();
+ await expect(panel).toBeVisible();await expect(panel.getByLabel('Email address')).toBeHidden();
+ await panel.getByRole('button',{name:'Turn on email alert for LUNR',exact:true}).click();
+ await expect(message).toContainText('Email alerts are on for LUNR.');await expect(card(page).getByRole('button',{name:/^Email alert on for LUNR/})).toBeVisible();await expect(card(page).locator('.inline-target-toggle')).toBeDisabled();
+ await panel.getByRole('button',{name:'Turn off email alert for LUNR',exact:true}).click();
+ await expect(message).toContainText('Saved to account.');await edit(page);await editor(page).locator('input').press('Enter');await expect(card(page).locator('.stock-target')).toContainText('$12.25');
+ await panel.getByRole('button',{name:'Turn on email alert for LUNR',exact:true}).click();await expect(message).toContainText('Email alerts are on for LUNR.');expect(state.puts).toHaveLength(1);
 });
