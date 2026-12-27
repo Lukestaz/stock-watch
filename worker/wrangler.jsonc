@@ -27,7 +27,7 @@
       "name": "CLIENT_LIMIT",
       "namespace_id": "71017001",
       "simple": {
-        "limit": 30,
+        "limit": 120,
         "period": 60
       }
     },
@@ -35,7 +35,7 @@
       "name": "UPSTREAM_LIMIT",
       "namespace_id": "71017002",
       "simple": {
-        "limit": 30,
+        "limit": 120,
         "period": 60
       }
     }

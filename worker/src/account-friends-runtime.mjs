@@ -1,3 +1,4 @@
+// Workers reject redirect:'error', so outgoing requests use 'manual' and treat a redirect as a failure.
 // Default-off runtime integration; credentials come only from deployment bindings.
 import {createGmailSmtpTransport} from './account-gmail-smtp.mjs';
 import {createGmailVerificationService} from './account-gmail-verification-service.mjs';
@@ -15,7 +16,7 @@ export function createAlpacaObservationSource({enabled=false,key,secret,fetcher=
   const start=Math.max(after,now-3600),end=now-960;if(start>=end)return [];
   const url=new URL('https://data.alpaca.markets/v2/stocks/'+stock+'/bars');
   url.search=new URLSearchParams({start:new Date(start*1000).toISOString(),end:new Date(end*1000).toISOString(),timeframe:'1Min',adjustment:'raw',feed:'sip',sort:'asc',limit:'1000'});
-  const response=await fetcher(url.toString(),{redirect:'error',headers:{'APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret},signal:AbortSignal.timeout(15000)});
+  const response=await fetcher(url.toString(),{redirect:'manual',headers:{'APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret},signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Market source unavailable');
   const reader=response.body?.getReader();if(!reader)throw Error('Market source unavailable');const chunks=[];let size=0;
   try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;if(size>262144){await reader.cancel();throw Error('Market response too large');}chunks.push(r.value);}}finally{reader.releaseLock();}
@@ -86,7 +87,7 @@ export async function createFriendsRuntime({env={},connect,fetcher=globalThis.fe
    const u=new URL(request.url);if(u.pathname.startsWith('/api/'))u.pathname=u.pathname.slice(4);
    const headers=new Headers(request.headers);
    if(request.method==='GET'&&u.origin===env.APP_ORIGIN&&!headers.has('Origin')&&headers.get('Sec-Fetch-Site')==='same-origin')headers.set('Origin',env.APP_ORIGIN);
-   return service.fetch(new Request(u.toString(),{...{method:request.method,headers,redirect:'error'},...(['GET','HEAD'].includes(request.method)?{}:{body:request.body,duplex:'half'})}));
+   return service.fetch(new Request(u.toString(),{...{method:request.method,headers,redirect:'manual'},...(['GET','HEAD'].includes(request.method)?{}:{body:request.body,duplex:'half'})}));
   },scheduled:()=>schedule.run()};
  }catch{return off();}
 }

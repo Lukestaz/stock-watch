@@ -1,5 +1,5 @@
 // Trusted internal limiter and retention controls. No public cleanup endpoint.
-const defaults={admissionPerMinute:30,globalPerScopeMinute:300,registrationPerMinute:5,verificationPerMinute:20};
+const defaults={admissionPerMinute:30,globalPerScopeMinute:300,registrationPerMinute:5,verificationPerMinute:20,consentPerMinute:60};
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 export function createD1VerificationControls({db,admissionKey,limits={},clock=()=>Math.floor(Date.now()/1000)}={}){
  if(typeof db?.prepare!=='function'||typeof db?.batch!=='function'||typeof admissionKey!=='function'||typeof clock!=='function'||!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(k=>!Object.hasOwn(defaults,k)))throw Error('Invalid verification controls');
@@ -19,7 +19,8 @@ export function createD1VerificationControls({db,admissionKey,limits={},clock=()
  };
  return {
   admit:async request=>take('admission',await admissionKey(request),cap.admissionPerMinute),
-  limit:async(request,userId,path)=>take(path==='/v1/alert-destination/email/verify'?'verification':'registration',userId,path==='/v1/alert-destination/email/verify'?cap.verificationPerMinute:cap.registrationPerMinute),
+  // Reading or toggling alerts sends no email, so it does not use the small registration allowance.
+  limit:async(request,userId,path)=>path==='/v1/alert-consent/email'?(typeof userId==='string'&&userId?take('admission','consent:'+userId,cap.consentPerMinute):false):take(path==='/v1/alert-destination/email/verify'?'verification':'registration',userId,path==='/v1/alert-destination/email/verify'?cap.verificationPerMinute:cap.registrationPerMinute),
   async cleanup(){
    const cutoff=time()-172800;
    await batch([

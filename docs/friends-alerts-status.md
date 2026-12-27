@@ -2,7 +2,19 @@
 
 ## Current state, 2026-12-28 NZDT
 
-Live build: `c8e4129` with friends alerts, enrolment and the schedule **on**. Deployed 2026-12-28 00:33 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847. All post-deploy checks passed. A direct read of `/api/health` afterwards showed verification, enrolment and schedule ready. The run copied the four alert secrets from repository secrets because the Worker had none.
+Live build when this was written: `2af2e8b` (PR #32), deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. Before that, `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
+
+**Alerts could not be used in either build.** The flags were on and `/api/health` reported ready, but every alert settings request returned HTTP 500. The code used `redirect:'error'`, which Node accepts and the Workers runtime rejects. The scheduled price check used the same option and would have failed too. The post-deploy check only asserted that the routes were not 503, so a 500 passed.
+
+### Fix (tested, not deployed when written)
+
+- Outgoing requests use `redirect:'manual'` and treat a redirect as a failure. A test bans the rejected option from Worker code.
+- Reading or changing alert settings has its own allowance of 60 a minute. It previously shared the 5 a minute email registration allowance.
+- The 30 second cooldown between a user's price alerts is removed. With a check every 15 minutes it let only one of several simultaneous hits out per check, and queued alerts expire after two hours. The caps of 5 a minute (shared) and 10 a day per user are unchanged.
+- The page waits 5 minutes from its own last request before asking for prices again. It previously used the age of the cached data, so a closed market caused a full refetch every minute. Price Worker limits rise from 30 to 120 a minute. Provider budgets are unchanged.
+- The deploy check now requires HTTP 401 from all three alert routes when signed out.
+
+The full journey was run locally in the Workers runtime (Miniflare) with a test D1 database, fake SMTP and fake market data: load settings, verify an address, turn on ten stocks, run the schedule, send alerts.
 
 Not yet observed: a scheduled run, its CPU use, or a real email. The first scheduled run is due 2026-12-28 13:00 UTC.
 
@@ -14,7 +26,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
 5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
 
-### UI and usability changes, 2026-12-28 (front end only, not deployed when written)
+### UI and usability changes, 2026-12-28 (front end only, live in `2af2e8b`)
 
 - The Account panel hides email setup once an address is verified, and each stock card has an email alert button for signed-in users.
 - Alert and watchlist changes now refresh each other, so no manual reload is needed.
