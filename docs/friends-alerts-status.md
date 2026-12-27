@@ -2,7 +2,9 @@
 
 ## Current state, 2026-12-28 NZDT
 
-PR #29 (`ce36e3b`) and PR #30 (`c8e4129`) are merged. The live build is still `4d7c465` with friends alerts off. PR #28 pins the deploy workflow to `c8e4129` with alerts, enrolment and the schedule on. Nothing deploys until that workflow is run.
+Live build: `c8e4129` with friends alerts, enrolment and the schedule **on**. Deployed 2026-12-28 00:33 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847. All post-deploy checks passed. A direct read of `/api/health` afterwards showed verification, enrolment and schedule ready. The run copied the four alert secrets from repository secrets because the Worker had none.
+
+Not yet observed: a scheduled run, its CPU use, or a real email. The first scheduled run is due 2026-12-28 13:00 UTC.
 
 ### Review findings
 
@@ -14,8 +16,8 @@ PR #29 (`ce36e3b`) and PR #30 (`c8e4129`) are merged. The live build is still `4
 
 ### Next steps
 
-1. Run the deploy with approval. Before deploying, it copies any of the four alert secrets the Worker lacks from repository secrets, and stops if one is missing in both places.
-2. After the deploy, confirm one real email arrives and check the cron runs for CPU limit errors.
+1. Check the first scheduled runs for CPU limit errors.
+2. Confirm one verification email and one price alert arrive on the owner's account.
 3. Move the workflows off GitHub actions that target the retired Node 20 runtime (separate change across all workflows).
 
 Everything below is dated history.
