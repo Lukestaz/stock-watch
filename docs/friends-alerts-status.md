@@ -2,7 +2,9 @@
 
 ## Current state, 2026-12-28 NZDT
 
-Live build: `c8e4129` with friends alerts, enrolment and the schedule **on**. Deployed 2026-12-28 00:33 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847. All post-deploy checks passed. A direct read of `/api/health` afterwards showed verification, enrolment and schedule ready. The run copied the four alert secrets from repository secrets because the Worker had none.
+Live build: `2af2e8b` (UI and usability pass, PR #32) with friends alerts, enrolment and the schedule still **on**. Deployed 2026-12-28 about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. Post-deploy checks passed. `/api/health` and the signed-out pages were checked in a fresh browser at phone and desktop sizes. The new signed-in screens were tested only with a simulated account.
+
+Previous build: `c8e4129`, which first turned alerts on. Deployed 2026-12-28 00:33 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847. All post-deploy checks passed. A direct read of `/api/health` afterwards showed verification, enrolment and schedule ready. The run copied the four alert secrets from repository secrets because the Worker had none.
 
 Not yet observed: a scheduled run, its CPU use, or a real email. The first scheduled run is due 2026-12-28 13:00 UTC.
 
@@ -14,7 +16,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
 5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
 
-### UI and usability changes, 2026-12-28 (front end only, not deployed when written)
+### UI and usability changes, 2026-12-28 (front end only, live in `2af2e8b`)
 
 - The Account panel hides email setup once an address is verified, and each stock card has an email alert button for signed-in users.
 - Alert and watchlist changes now refresh each other, so no manual reload is needed.
