@@ -1,6 +1,6 @@
 const ENDPOINT='https://stock-watch-prices.lukestaz.workers.dev';
 const fetchPrice=window.fetch.bind(window),states=new Map();let forced=false;
-const notice=document.createElement('p');notice.id='price-refresh-status';notice.setAttribute('role','status');notice.textContent='Loading prices…';document.querySelector('.view-bar').prepend(notice);
+const notice=document.querySelector('#price-refresh-status');
 const style=document.createElement('style');style.textContent='#price-refresh-status{font-size:.78rem;line-height:1.4;color:#b5c4da;margin:0;min-height:1.4em}.market-data-warning{font-size:.8rem;color:#ffca9b;line-height:1.4}';document.head.append(style);
 document.querySelector('#refresh').addEventListener('click',e=>{if(e.isTrusted)forced=true;},true);
 export const priceState=symbol=>states.get(symbol);
