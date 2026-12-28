@@ -41,7 +41,7 @@ test('origin and rate guards remain; cache errors never fall back to provider fe
 test('dashboard accepts separate history timestamps and exposes stale price warnings',async t=>{
  const oldWindow=globalThis.window,oldDocument=globalThis.document;
  t.after(()=>{globalThis.window=oldWindow;globalThis.document=oldDocument;});
- const element={setAttribute(){},removeAttribute(){},addEventListener(){},after(){},textContent:''};
+ const element={setAttribute(){},removeAttribute(){},addEventListener(){},after(){},prepend(){},textContent:''};
  globalThis.document={createElement:()=>({...element}),querySelector:()=>element,head:{append(){}}};
  const data=snapshot('stale'),now=Date.now();
  data.historyDataCutoff=new Date(now-960000).toISOString();
