@@ -22,7 +22,7 @@ async function fixture(page,signedIn){
   state.blocked.push(u.origin+u.pathname);return route.abort('blockedbyclient');
  });
  await page.goto(APP+'/');
- await expect(page.locator('#account-menu-status')).toHaveText(signedIn?'Signed in · cloud watchlist':'Guest · this device');
+ await expect(page.locator('#account-menu-status')).toHaveText(signedIn?'Signed in':'Guest · this device');
  return state;
 }
 test('Refresh stays outside the single menu; guest sign-in opens a separate panel with Escape return',async({page})=>{
@@ -43,7 +43,7 @@ test('combined account menu preserves unsaved-edit cancellation and confirmed si
  const input=editor.locator('[data-watchlist-rows] .watchlist-row input');await expect(input).toHaveValue('10');await input.fill('12.25');
  await toggle.click();await expect(page.locator('#account-menu-entry')).toHaveText('Account');
  page.once('dialog',d=>d.dismiss());await page.locator('#account-menu-logout').click();
- expect(state.logouts).toBe(0);await expect(input).toHaveValue('12.25');await expect(page.locator('#account-menu-status')).toHaveText('Signed in · cloud watchlist');
+ expect(state.logouts).toBe(0);await expect(input).toHaveValue('12.25');await expect(page.locator('#account-menu-status')).toHaveText('Signed in');
  page.once('dialog',d=>d.accept());await page.locator('#account-menu-logout').click();
  await expect(page.locator('#account-menu-status')).toHaveText('Guest · this device');expect(state.logouts).toBe(1);
  await expect.poll(()=>menu.evaluate(n=>n.open)).toBe(false);await expect(page.locator('#account-menu-logout')).toBeHidden();

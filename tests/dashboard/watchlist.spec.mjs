@@ -82,13 +82,26 @@ test('listing names appear under ticker headings',async({page})=>{
  await page.goto('/');await ready(page);
  await expect(page.locator('.stock-listing-name')).toHaveText(Object.values(names));
 });
+const range=(page,name)=>page.getByRole('group',{name:'Range for all charts'}).getByRole('button',{name,exact:true});
+test('one range control applies to every chart and is remembered',async({page})=>{
+ await page.goto('/');await ready(page);const labels=page.locator('#cards .range-change'),count=await page.locator('#cards article').count();expect(count).toBeGreaterThan(1);
+ await range(page,'1M').click();for(let i=0;i<count;i++)await expect(labels.nth(i)).toContainText('1M ');
+ await page.reload();await ready(page);await expect(range(page,'1M')).toHaveAttribute('aria-pressed','true');await expect(labels.first()).toContainText('1M ');
+});
+test('Save appears only for a changed target; Enter saves and Escape restores',async({page})=>{
+ await page.goto('/');await ready(page);await page.locator('.watchlist-tools').evaluate(n=>{n.open=true;});
+ const input=()=>row(page,'LUNR').locator('input'),save=()=>row(page,'LUNR').getByRole('button',{name:'Save LUNR target',exact:true}),remove=()=>row(page,'LUNR').getByRole('button',{name:'Remove LUNR',exact:true});
+ await expect(save()).toBeHidden();await expect(remove()).toBeVisible();const before=await input().inputValue();
+ await input().fill('12.5');await expect(save()).toBeVisible();await expect(remove()).toBeHidden();await input().press('Escape');await expect(input()).toHaveValue(before);await expect(save()).toBeHidden();
+ await input().fill('12.5');await input().press('Enter');await expect.poll(async()=>(await saved(page)).stocks.find(s=>s.ticker==='LUNR').target).toBe(12.5);await expect(save()).toBeHidden();
+});
 test('chart range, inspected day and open options survive a refresh with new prices',async({page})=>{
  await page.goto('/');await ready(page);const card=page.locator('#cards article').first();
- await card.getByRole('button',{name:'1Y',exact:true}).click();await card.locator('.chart-options > summary').click();
+ await range(page,'1Y').click();await card.locator('.chart-options > summary').click();
  await card.locator('svg.chart').focus();await card.locator('svg.chart').press('ArrowLeft');await expect(card.locator('.readout')).toContainText('8 Jan 2020');
  await card.evaluate(n=>{n.dataset.old='true';});testState.get(page).price=10.5;await refresh(page);
  await expect(card.locator('.stock-value')).toHaveText('$10.50');await expect(card).not.toHaveAttribute('data-old','true');
- await expect(card.getByRole('button',{name:'1Y',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(range(page,'1Y')).toHaveAttribute('aria-pressed','true');
  await expect(card.locator('.readout')).toContainText('8 Jan 2020');await expect(card.locator('.chart-options')).toHaveAttribute('open','');
 });
 test('refresh without new data keeps the same cards and keyboard focus',async({page})=>{

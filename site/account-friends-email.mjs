@@ -40,7 +40,7 @@ export function mountFriendsEmailSettings({root,session,enrollmentAvailable=fals
  const doc=root.ownerDocument,consent=createEmailConsentClient({fetcher}),verification=createVerificationClient({fetcher});
  const make=(tag,text)=>{const n=doc.createElement(tag);if(text)n.textContent=text;return n;};
  const panel=make('section');panel.setAttribute('aria-label','Email stock alerts');
- const title=make('h2','Email stock alerts'),note=make('p','Get an email when a stock reaches its target. Prices are delayed by at least 15 minutes.');
+ const title=make('h2','Email stock alerts'),note=make('p','Get an email when a stock reaches its target. Checked every 15 minutes while US markets are open, using prices delayed by at least 15 minutes.');
  const email=make('input');email.type='email';email.maxLength=254;email.autocomplete='email';
  const emailLabel=make('label','Email address ');emailLabel.append(email);
  const token=make('input');token.type='text';token.maxLength=64;token.autocomplete='one-time-code';
