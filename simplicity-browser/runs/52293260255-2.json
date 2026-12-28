@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "workflow": "Simplicity browser tests",
+  "sourceBranch": "main",
+  "testedCommit": "70feaa4f6cc6757b339edaa30057560f325c5eee",
+  "runId": "52293260255",
+  "runNumber": "25",
+  "runAttempt": "2",
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52293260255",
+  "generatedAt": "2026-12-28T12:27:01.955Z",
+  "jobResult": "success",
+  "outcome": "passed",
+  "reportState": "available",
+  "reportError": null,
+  "counts": {
+    "passed": 48,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0
+  },
+  "browsers": {
+    "chromium-desktop": {
+      "passed": 24,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0
+    },
+    "webkit-mobile": {
+      "passed": 24,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0
+    }
+  },
+  "failures": [],
+  "skips": [],
+  "errors": []
+}
