@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn, execFileSync} from 'node:child_process';
-import {createPriceCache, PriceCacheError, quoteTtl} from '../src/price-cache.mjs';
+import {createPriceCache, PriceCacheError, historyTtl, quoteTtl} from '../src/price-cache.mjs';
 import {createAlpacaLoader} from '../src/price-cache-alpaca.mjs';
 globalThis.crypto ??= webcrypto;
 const bridge = fileURLToPath(new URL('../../tests/schema/price_cache_bridge.py', import.meta.url));
@@ -184,4 +184,13 @@ test('loader honours retry hints and bounds pagination and response bodies', asy
   await assert.rejects(pages('history', 'A', {beforeRequest: async () => {}})); assert.equal(calls, 3);
   const large = createAlpacaLoader({...config, fetcher: async () => new Response(' '.repeat(2000001))});
   await assert.rejects(large('latest', 'A', {beforeRequest: async () => {}}));
+});
+
+test('daily closes are refetched soon after the next US close, never later than a day', () => {
+  const at = iso => Date.parse(iso) / 1000;
+  assert.equal(historyTtl(at('2026-12-28T11:26:00Z')), at('2026-12-28T21:20:00Z') - at('2026-12-28T11:26:00Z'));
+  assert.equal(historyTtl(at('2026-12-28T21:19:59Z')), 1);
+  assert.equal(historyTtl(at('2026-12-28T21:20:00Z')), 86400);
+  assert.equal(historyTtl(at('2026-12-25T22:00:00Z')), 86400);
+  assert.equal(historyTtl(at('2026-12-27T23:00:00Z')), at('2026-12-28T21:20:00Z') - at('2026-12-27T23:00:00Z'));
 });

@@ -16,6 +16,13 @@ export function quoteTtl(now) {
   const minute = Number(p.hour) * 60 + Number(p.minute);
   return !['Sat', 'Sun'].includes(p.weekday) && minute >= 570 && minute < 990 ? 300 : 3600;
 }
+// Daily closes: refetch soon after the next US close instead of up to a day later.
+// 21:20 UTC is past the close in summer and winter, plus the 16 minute data delay.
+export function historyTtl(now) {
+  let next = Math.floor(now / DAY) * DAY + 21 * 3600 + 20 * 60;
+  while (next <= now || [0, 6].includes(new Date(next * 1000).getUTCDay())) next += DAY;
+  return Math.min(DAY, next - now);
+}
 function validate(kind, value) {
   if (!value || !Number.isFinite(Date.parse(value.dataCutoff))) throw new PriceCacheError();
   const cutoff = Date.parse(value.dataCutoff);
@@ -104,7 +111,7 @@ export function createPriceCache({db, load, clock = () => Math.floor(Date.now() 
     try {
       const data = await load(kind, symbol, {beforeRequest});
       const payload = validate(kind, data), completed = now();
-      const ttl = kind === 'history' ? DAY : latestTtl(completed);
+      const ttl = kind === 'history' ? historyTtl(completed) : latestTtl(completed);
       if (!Number.isInteger(ttl) || ttl < 1 || ttl > DAY) throw new PriceCacheError();
       const saved = await batch([stmt(`UPDATE price_cache_entries SET payload=?,checked_at=?,fresh_until=?,
         retry_at=0,failures=0,lease_owner=NULL,lease_until=0
