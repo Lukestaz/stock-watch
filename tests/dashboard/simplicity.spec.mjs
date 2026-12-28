@@ -109,10 +109,18 @@ test('estimates sit apart from official prices and only cover tested funds',asyn
   await expect(box).toContainText('Estimate for Tue, 3 Nov 2026');await expect(box).toContainText('Not an official or switch price.');
   expect(Math.abs(Number((await box.locator('strong').textContent()).slice(1))/price-1)).toBeLessThan(.01);
   await expect(page.locator('#price-date')).toHaveAttribute('datetime','2026-10-30');await expect(page.locator('#history')).not.toContainText('3 Nov');await expect(page.locator('#chart-readout')).toContainText('30 Oct');
+  // On the chart: a separate dashed path in its own strip, with the official line and figures unchanged.
+  const count=async id=>((await page.locator(id).getAttribute('points'))||'').split(' ').filter(Boolean).length;
+  for(const label of ['All','1M','6M']){await button(page,label).click();const xs=(await page.locator('#line').getAttribute('points')).split(' ').map(p=>Number(p.split(',')[0]));expect(Math.max(...xs)).toBeLessThanOrEqual(688);expect(await count('#estimate-path')).toBe(3);expect(await count('#band')).toBe(5);}
+  await expect(page.locator('#chart-key')).toContainText('not official prices');await expect(page.locator('#date-end')).toHaveText('Fri, 30 Oct 2026');
+  const chart=page.locator('#chart');await chart.focus();await expect(page.locator('#point')).not.toHaveClass(/estimated/);
+  await chart.press('End');await expect(page.locator('#chart-readout')).toHaveText(/^Tue, 3 Nov 2026 · \$[\d.]+ estimate$/);await expect(page.locator('#point')).toHaveClass(/estimated/);
+  await chart.press('ArrowLeft');await chart.press('ArrowLeft');await expect(page.locator('#chart-readout')).toHaveText(/^Fri, 30 Oct 2026 · \$[\d.]+ NZD$/);
   await page.getByText('About this estimate').click();await expect(page.locator('#estimate-days li')).toHaveCount(2);await expect(page.locator('#estimate-accuracy')).toContainText('average miss');
   const asked=page.marketRequests.length;expect(asked).toBe(7);
   await page.getByLabel('Fund',{exact:true}).selectOption(growth);await expect(page.locator('#name')).toHaveText('KiwiSaver · Growth');await expect(box).toContainText('Estimate for');
   await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:kiwisaver:defensive');await expect(page.locator('#name')).toHaveText('KiwiSaver · Defensive');await loaded(page);await expect(box).toBeHidden();
+  expect(await count('#estimate-path')).toBe(0);await expect(page.locator('#chart-key')).toBeHidden();await expect(page.locator('#zone-label')).toBeHidden();
   expect(page.marketRequests.length).toBe(asked);
 });
 test('a market data failure leaves official prices alone',async({page})=>{
