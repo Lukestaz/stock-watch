@@ -2,7 +2,7 @@
 
 ## Current state, 2026-12-28 NZDT
 
-Live build when this was written: `325e861` (PR #36). Before it, `2af2e8b` (PR #32) was deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
+Live build, read from `/api/health` on 2026-12-29: `7778024` (PR #38), which adds target editing while alerts are on. Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52108532054. Previous build: `325e861` (PR #36). Before it, `2af2e8b` (PR #32) was deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
 
 **Alerts could not be used in `c8e4129` or `2af2e8b`.** The flags were on and `/api/health` reported ready, but every alert settings request returned HTTP 500. The code used `redirect:'error'`, which Node accepts and the Workers runtime rejects. The scheduled price check used the same option and would have failed too. The post-deploy check only asserted that the routes were not 503, so a 500 passed.
 
@@ -34,7 +34,20 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 - Alert and watchlist changes now refresh each other, so no manual reload is needed.
 - Copy no longer says scheduled alerts are inactive or unchanged.
 - Asking for a code for a different address warns first that it pauses current alerts.
-- Lists can be edited while alerts are on (tested, not deployed when written). Changing a target keeps that alert on, re-arms it at the new price and drops emails queued for the old target. Other alerts are untouched. Removing a stock turns its alert off, and undo restores the stock with its alert off. Before this, one active alert locked the whole list. No migration.
+- Lists can be edited while alerts are on (live in `7778024`). Changing a target keeps that alert on, re-arms it at the new price and drops emails queued for the old target. Other alerts are untouched. Removing a stock turns its alert off, and undo restores the stock with its alert off. Before this, one active alert locked the whole list. No migration.
+
+### Check frequency
+
+Account alerts are checked by the app's Cloudflare cron, `*/15 13-21 * * 1-5` (UTC): every 15 minutes on weekdays, covering US trading hours. The older GitHub monitor has the same 15 minute setting for its own fixed list, but GitHub started it only once or twice on most days in December.
+
+### Second UI pass, 2026-12-29 (front end only, tested, not deployed when written)
+
+- One range control sets every stock chart and is remembered on the device. The range buttons on each card are gone.
+- Watchlist rows are one line. Save appears only when a target has changed. Enter saves and Escape restores the saved target.
+- The repeated saved message is gone, and warning colour is used only for problems.
+- The fund page shows price and chart in one panel with round axis values, and the recent prices sit beside it on wide screens.
+- The ticker catalogue is requested once per page load instead of twice.
+- The alert panel says how often prices are checked.
 
 ### Next steps
 

@@ -1,4 +1,4 @@
-import { validateFundView } from './simplicity-view.mjs';
+import { axisTicks, validateFundView } from './simplicity-view.mjs';
 const $ = s => document.querySelector(s), scheme = $('#scheme'), fund = $('#fund'), result = $('#result'), status = $('#status'), reload = $('#reload'), chart = $('#chart');
 const catalogue = { kiwisaver:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['default','Default'],['conservative','Conservative'],['defensive','Defensive']], investment:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['conservative','Conservative'],['nz-share','NZ Share'],['nz-bond','NZ Bond'],['nz-cash','NZ Cash'],['hedged-global-share','Hedged Global Share'],['unhedged-global-share','Unhedged Global Share'],['hedged-global-bond','Hedged Global Bond']] };
 const key = 'stock-watch:simplicity-ui:v1';
@@ -26,7 +26,7 @@ function inspect(index) {
   index=Math.max(0,Math.min(rows.length-1,index)); if(index===inspected)return; inspected=index;
   $('#chart-readout').textContent=`${date(rows[index].asOfDate)} · $${rows[index].price.toFixed(4)} NZD`;
   $('#cursor').setAttribute('x1',points[index].x); $('#cursor').setAttribute('x2',points[index].x);
-  $('#point').setAttribute('cx',points[index].x); $('#point').setAttribute('cy',points[index].y);
+  $('#point').style.left=`calc((100% - 46px) * ${points[index].x/800})`; $('#point').style.top=points[index].y/2.4+'%';
 }
 function draw() {
   if(!displayed)return;
@@ -34,11 +34,14 @@ function draw() {
   rows=range==='all'?all:all.filter(r=>Date.parse(r.asOfDate+'T00:00:00Z')>=end-Number(range)*86400000);
   const prices=rows.map(r=>r.price), min=Math.min(...prices), max=Math.max(...prices), pad=max===min?Math.max(min*.02,.0001):(max-min)*.08, low=min-pad, high=max+pad;
   const start=Date.parse(rows[0].asOfDate+'T00:00:00Z'), span=end-start;
-  points=rows.map(r=>({x:span?20+760*(Date.parse(r.asOfDate+'T00:00:00Z')-start)/span:400,y:220-200*(r.price-low)/(high-low)}));
+  const y=n=>232-224*(n-low)/(high-low);
+  points=rows.map(r=>({x:span?8+784*(Date.parse(r.asOfDate+'T00:00:00Z')-start)/span:400,y:y(r.price)}));
   $('#line').setAttribute('points',points.map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' '));
-  for(const [id,n] of [['high',high],['mid',(high+low)/2],['low',low]])$('#axis-'+id).textContent=n.toFixed(4);
+  const {ticks,decimals}=axisTicks(low,high);
+  $('#axis').replaceChildren(...ticks.map(n=>{const label=document.createElement('span');label.textContent=n.toFixed(decimals);label.style.top=y(n)/2.4+'%';return label;}));
+  $('#grid').setAttribute('d',ticks.map(n=>`M0 ${y(n).toFixed(2)}H800`).join(' '));
   $('#date-start').textContent=date(rows[0].asOfDate); $('#date-end').textContent=date(rows.at(-1).asOfDate);
-  $('#extent').textContent=rows.length>1?'Range change '+changeText(change(rows.at(-1).price,rows[0].price)):'One observation in this range';
+  $('#extent').textContent=rows.length>1?(range==='all'?'All':document.querySelector(`[data-range="${range}"]`).textContent)+' '+signed(change(rows.at(-1).price,rows[0].price).percent,2)+'%':'One observation in this range';
   for(const b of document.querySelectorAll('[data-range]'))b.setAttribute('aria-pressed',String(b.dataset.range===range));
   inspected=-1; inspect(rows.length-1);
 }

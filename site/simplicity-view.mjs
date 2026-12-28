@@ -16,6 +16,15 @@ export function validateFundView(value, seriesId) {
   if (latest.asOfDate !== s.asOfDate || latest.price !== s.price) throw Error('Snapshot/history mismatch');
   return { snapshot: s, history };
 }
+// Round axis values: steps of 1, 2, 2.5 or 5 times a power of ten.
+export function axisTicks(low, high) {
+  const raw = (high - low) / 6, power = 10 ** Math.floor(Math.log10(raw));
+  const factor = [1, 2, 2.5, 5, 10].find(n => n * power >= raw * (1 - 1e-9)), step = factor * power;
+  const decimals = Math.min(6, Math.max(2, -Math.floor(Math.log10(step) + 1e-9) + (factor === 2.5 ? 1 : 0)));
+  const ticks = [];
+  for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) ticks.push(i * step);
+  return { ticks, decimals };
+}
 export function chartPoints(rows) {
   if (!rows.length) return '';
   const times = rows.map(r => Date.parse(r.asOfDate + 'T00:00:00Z'));

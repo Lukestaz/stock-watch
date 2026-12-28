@@ -1,3 +1,4 @@
+import {catalog} from './catalog.mjs';
 const root=document.querySelector('#cards');
 const listingNames=new Map();
 const style=document.createElement('style');
@@ -5,7 +6,7 @@ style.textContent=`.stock-heading{display:grid;grid-template-columns:minmax(0,1f
 document.head.append(style);
 function element(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;}
 function addListingName(row,symbol){const name=listingNames.get(symbol);if(!name||row.querySelector('.stock-listing-name'))return;row.append(element('p',name,'stock-listing-name'));row.classList.add('has-listing-name');}
-fetch('./catalog.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Catalogue unavailable');return r.json();}).then(data=>{if(!Array.isArray(data.assets))return;for(const asset of data.assets){if(typeof asset.symbol!=='string'||typeof asset.name!=='string')continue;const symbol=asset.symbol.trim().toUpperCase(),name=asset.name.trim();if(name&&name!==symbol)listingNames.set(symbol,name);}for(const row of root.querySelectorAll('.stock-heading'))addListingName(row,row.querySelector('h2')?.textContent);}).catch(()=>{});
+catalog.then(assets=>{for(const asset of assets){if(typeof asset.symbol!=='string'||typeof asset.name!=='string')continue;const symbol=asset.symbol.trim().toUpperCase(),name=asset.name.trim();if(name&&name!==symbol)listingNames.set(symbol,name);}for(const row of root.querySelectorAll('.stock-heading'))addListingName(row,row.querySelector('h2')?.textContent);});
 function readableDate(timestamp,daily){
  if(!timestamp)return '';
  const date=new Date(timestamp);if(!Number.isFinite(date.getTime()))return '';

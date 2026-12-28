@@ -7,7 +7,7 @@ if(location.origin===APP_ORIGIN)mount();else accountSession.set('guest');
 function mount(){
  const header=document.querySelector('header'),menu=document.querySelector('.dashboard-nav'),pop=document.querySelector('.nav-popover');if(!header||!menu||!pop)return;
  const button=text=>{const b=document.createElement('button');b.type='button';b.textContent=text;return b;};
- const controls=document.createElement('section');controls.className='account-menu-controls';controls.setAttribute('aria-label','Account controls');controls.style.cssText='border-bottom:1px solid #52647c;padding-bottom:6px;margin-bottom:4px';
+ const controls=document.createElement('section');controls.className='account-menu-controls';controls.setAttribute('aria-label','Account controls');controls.style.cssText='display:grid;gap:4px;border-bottom:1px solid #52647c;padding-bottom:6px;margin-bottom:4px';
  const accountState=document.createElement('p');accountState.id='account-menu-status';accountState.setAttribute('role','status');accountState.setAttribute('aria-live','polite');accountState.style.cssText='font-size:.8rem;margin:4px 8px;color:#b5c4da';
  const toggle=button('Sign in with Google'),retry=button('Start Google sign-in'),logout=button('Sign out'),recheck=button('Check session'),close=button('Close'),alerts=button('Email alerts');
  toggle.id='account-menu-entry';logout.id='account-menu-logout';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','account-panel');alerts.hidden=true;controls.append(accountState,toggle,alerts,logout);pop.prepend(controls);
@@ -23,7 +23,7 @@ function mount(){
  const clearGoogle=()=>{generation++;googleButton.replaceChildren();};
  function renderSession(value){
   if(value==='signed-in')signedIn=true;else if(value==='guest')signedIn=false;
-  accountState.textContent=value==='signed-in'?'Signed in · cloud watchlist':value==='guest'?'Guest · this device':value==='checking'?'Checking account…':'Session unavailable';
+  accountState.textContent=value==='signed-in'?'Signed in':value==='guest'?'Guest · this device':value==='checking'?'Checking account…':'Session unavailable';
   toggle.textContent=signedIn?'Account':'Sign in with Google';logout.hidden=!signedIn;retry.hidden=value!=='guest'||!available;recheck.hidden=available&&(value==='guest'||value==='signed-in');note.hidden=signedIn;
  }
  accountSession.subscribe(renderSession);

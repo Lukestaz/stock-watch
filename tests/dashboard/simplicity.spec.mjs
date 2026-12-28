@@ -78,7 +78,7 @@ test('late response cannot replace the selected fund even if abort is ignored',a
   await expect(page.locator('#name')).toHaveText('KiwiSaver · Growth');await expect(page.locator('#price')).toHaveText('$2.3900');await expect(button(page,'Refresh')).toBeEnabled();
 });
 test('keyboard controls and mobile viewport',async({page})=>{
-  await page.goto('/simplicity.html');await loaded(page);await page.getByRole('link',{name:'Back to stocks'}).focus();
+  await page.goto('/simplicity.html');await loaded(page);await page.getByRole('link',{name:'Stocks'}).focus();
   for(const control of [page.getByLabel('Scheme',{exact:true}),page.getByLabel('Fund',{exact:true}),button(page,'Refresh')]){await page.keyboard.press('Tab');await expect(control).toBeFocused();}
   await page.keyboard.press('Enter');await expect.poll(()=>page.fundRequests.length).toBe(2);await loaded(page);await page.keyboard.press('Tab');await expect(button(page,'1M')).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

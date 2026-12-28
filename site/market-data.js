@@ -1,7 +1,7 @@
 const ENDPOINT='https://stock-watch-prices.lukestaz.workers.dev';
 const fetchPrice=window.fetch.bind(window),states=new Map();let forced=false;
-const notice=document.createElement('p');notice.id='price-refresh-status';notice.setAttribute('role','status');notice.textContent='Loading prices…';document.querySelector('header').after(notice);
-const style=document.createElement('style');style.textContent='#price-refresh-status{font-size:.78rem;line-height:1.4;color:#b5c4da;margin:4px 0 12px;min-height:1.4em}.market-data-warning{font-size:.8rem;color:#ffca9b;line-height:1.4}';document.head.append(style);
+const notice=document.createElement('p');notice.id='price-refresh-status';notice.setAttribute('role','status');notice.textContent='Loading prices…';document.querySelector('.view-bar').prepend(notice);
+const style=document.createElement('style');style.textContent='#price-refresh-status{font-size:.78rem;line-height:1.4;color:#b5c4da;margin:0;min-height:1.4em}.market-data-warning{font-size:.8rem;color:#ffca9b;line-height:1.4}';document.head.append(style);
 document.querySelector('#refresh').addEventListener('click',e=>{if(e.isTrusted)forced=true;},true);
 export const priceState=symbol=>states.get(symbol);
 function nyDay(){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-');}
