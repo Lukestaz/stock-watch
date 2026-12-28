@@ -4,7 +4,7 @@
 
 - Live build: `c8e4129c4fc7f8670de82a6648ad0e2bd21285e5`, read directly from `/api/health`. It supersedes `4d7c465`, `ef74f96` and `3a6d379`. Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847. The Simplicity routes did not change in this release.
 - Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
-- Off: fund monitoring, fund alerts, scheduled feed refresh. Estimates and scenarios are not published.
+- Off: fund monitoring, fund alerts, scheduled feed refresh. Estimates and scenarios are not published. A research backtest of unpublished prices is in [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
 - Open: fund identity and freshness policy, redistribution terms, and whether to refresh stored feeds on a schedule (most series read `stale` or `missing` in the bulk route until someone requests them).
 
 Everything below is dated history.
