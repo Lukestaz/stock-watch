@@ -2,24 +2,24 @@
   "schemaVersion": 1,
   "scope": "simplicity-verification-job",
   "repository": "Lukestaz/stock-watch",
-  "sourceSha": "7778024428ace13faccd37bd6e2235f571a01f3e",
+  "sourceSha": "aec34399b3c6a082239083522280eebbaa0cc5b7",
   "sourceRef": "refs/heads/main",
-  "runId": "52108286256",
-  "runNumber": "57",
+  "runId": "52288633349",
+  "runNumber": "61",
   "runAttempt": "1",
-  "recordedAt": "2026-12-27T12:26:56.996Z",
+  "recordedAt": "2026-12-28T11:49:42.836Z",
   "jobResult": "success",
   "checks": {
     "simplicity": {
       "schemaVersion": 1,
       "name": "simplicity",
-      "startedAt": "2026-12-27T12:26:20.943Z",
-      "completedAt": "2026-12-27T12:26:22.647Z",
+      "startedAt": "2026-12-28T11:48:46.847Z",
+      "completedAt": "2026-12-28T11:48:48.931Z",
       "processExitCode": 0,
       "status": "passed",
       "counts": {
-        "tests": 92,
-        "pass": 92,
+        "tests": 93,
+        "pass": 93,
         "fail": 0,
         "cancelled": 0,
         "skipped": 0
@@ -28,8 +28,8 @@
     "accounts": {
       "schemaVersion": 1,
       "name": "accounts",
-      "startedAt": "2026-12-27T12:26:22.692Z",
-      "completedAt": "2026-12-27T12:26:41.519Z",
+      "startedAt": "2026-12-28T11:48:48.979Z",
+      "completedAt": "2026-12-28T11:49:11.910Z",
       "processExitCode": 0,
       "status": "passed",
       "counts": {
@@ -43,16 +43,16 @@
     "ui": {
       "schemaVersion": 1,
       "name": "ui",
-      "startedAt": "2026-12-27T12:26:41.577Z",
-      "completedAt": "2026-12-27T12:26:41.594Z",
+      "startedAt": "2026-12-28T11:49:11.978Z",
+      "completedAt": "2026-12-28T11:49:12.001Z",
       "processExitCode": 0,
       "status": "passed"
     },
     "feeds": {
       "schemaVersion": 1,
       "name": "feeds",
-      "startedAt": "2026-12-27T12:26:41.625Z",
-      "completedAt": "2026-12-27T12:26:42.047Z",
+      "startedAt": "2026-12-28T11:49:12.038Z",
+      "completedAt": "2026-12-28T11:49:12.545Z",
       "processExitCode": 0,
       "status": "passed",
       "feeds": [
@@ -159,5 +159,5 @@
   "deployed": false,
   "remoteMigrationApplied": false,
   "alertsActivated": false,
-  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52108286256"
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52288633349"
 }
