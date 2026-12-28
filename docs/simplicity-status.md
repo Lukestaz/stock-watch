@@ -2,10 +2,10 @@
 
 ## Current state, 2026-12-28 NZDT
 
-- Live build, read from `/api/health` on 2026-12-29: `aec34399b3c6a082239083522280eebbaa0cc5b7` (PR #40, the second UI pass). Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52289018126. The Simplicity routes did not change in this release.
+- Live build, read from `/api/health` on 2026-12-29: `70feaa4f6cc6757b339edaa30057560f325c5eee` (PR #47, estimates on the fund chart). Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52294867377. Previous build: `06e33d3` (PR #43, labelled estimates): https://github.com/Lukestaz/stock-watch/actions/runs/52291027800. The Simplicity routes did not change in this release.
 - Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
 - Off: fund monitoring, fund alerts, scheduled feed refresh. Forward scenarios are not published.
-- Built, not in the live build above: labelled estimates of unpublished prices for twelve of the sixteen series, worked out in the browser. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
+- Live: labelled estimates of unpublished prices for twelve of the sixteen series, worked out in the browser and drawn on the chart in their own marked strip. Checked on the live page on 2026-12-29: twelve show an estimate and the strip, and NZ Share, NZ Bond, NZ Cash and Defensive show neither. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
 - Open: fund identity and freshness policy, redistribution terms, and whether to refresh stored feeds on a schedule (most series read `stale` or `missing` in the bulk route until someone requests them).
 
 Everything below is dated history.
