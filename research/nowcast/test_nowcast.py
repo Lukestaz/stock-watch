@@ -50,13 +50,13 @@ class NowcastTests(unittest.TestCase):
 
     def test_no_estimate_when_official_prices_are_current(self):
         market, prices = world()
-        self.assertEqual(n.estimate(market, prices), [])
+        self.assertEqual(n.estimate(market, prices, []), [])
 
     def test_estimate_brackets_the_real_price(self):
         market, prices = world()
         dates = sorted(prices)
         known = {d: prices[d] for d in dates[:-2]}
-        out = n.estimate(market, known)
+        out = n.estimate(market, known, dates[-2:])
         self.assertEqual([o['date'] for o in out], [d.isoformat() for d in dates[-2:]])
         for o in out:
             self.assertLess(o['low95'], o['estimate'])

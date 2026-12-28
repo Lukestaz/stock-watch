@@ -91,6 +91,11 @@ def backtest(X, y, horizon):
     return rows
 
 
+def past_errors(X, y, horizon):
+    """Every walk-forward error already observable, the same set the backtest bands use."""
+    return [predict(X, y, t - horizon, t) - float(y[t - horizon + 1:t + 1].sum()) for t in range(TRAIN + horizon - 1, len(y))]
+
+
 def score(rows):
     g, a, b80, b95 = (np.array(c, float) for c in list(zip(*rows))[1:])
     e = np.abs(g - a)
@@ -125,10 +130,9 @@ def rows_for(market, prices):
     return days[2:], X[2:], y[2:]
 
 
-def estimate(market, prices):
-    """Estimates for US trading days after the latest official price."""
+def estimate(market, prices, ahead):
+    """Estimates for the given unpublished fund days, oldest first. Fund days are NZ business days, not US trading days."""
     last = max(prices)
-    ahead = [d for d in sorted(market['SPY']) if d > last]
     if not ahead:
         return []
     extended = {**prices, **{d: prices[last] for d in ahead}}
@@ -136,7 +140,7 @@ def estimate(market, prices):
     published, out = days.index(last), []
     for h, day in enumerate(ahead, 1):
         move = predict(X, y, published, published + h)
-        errors = [g - a for _, g, a, *_ in backtest(X[:published + 1], y[:published + 1], h)]
+        errors = past_errors(X[:published + 1], y[:published + 1], h)
         band = half_width(errors[-TRAIN:], .95)
         out.append({'date': day.isoformat(), 'estimate': prices[last] * math.exp(move), 'low95': prices[last] * math.exp(move - band), 'high95': prices[last] * math.exp(move + band)})
     return out
@@ -150,12 +154,11 @@ def main():
     for series, name in SERIES.items():
         prices = parse_fund(get(FUNDS.format(name)))
         days, X, y = rows_for(market, prices)
-        report[series] = {'lastOfficial': [days[-1].isoformat(), prices[days[-1]]], 'horizons': {}, 'next': estimate(market, prices)}
+        report[series] = {'lastOfficial': [days[-1].isoformat(), prices[days[-1]]], 'horizons': {}}
         for h in HORIZONS:
             rows = backtest(X, y, h)
             s = report[series]['horizons'][h] = {**score(rows), 'from': days[rows[0][0]].isoformat(), 'to': days[rows[-1][0]].isoformat()}
             print(f"{series:34} {h}d n={s['days']} mae={s['mae']:.3f} none={s['noChangeMae']:.3f} removed={s['removed']:.0f}% p95={s['p95']:.2f} worst={s['worst']:.2f} cov80={s['cover80']:.0f} cov95={s['cover95']:.0f} {s['from']}..{s['to']}")
-        print('   next', [(n['date'], round(n['estimate'], 4), round(n['low95'], 4), round(n['high95'], 4)) for n in report[series]['next']])
     if args.json:
         json.dump(report, open(args.json, 'w'), indent=1)
 
