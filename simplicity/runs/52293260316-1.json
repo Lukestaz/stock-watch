@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "scope": "simplicity-verification-job",
+  "repository": "Lukestaz/stock-watch",
+  "sourceSha": "70feaa4f6cc6757b339edaa30057560f325c5eee",
+  "sourceRef": "refs/heads/main",
+  "runId": "52293260316",
+  "runNumber": "65",
+  "runAttempt": "1",
+  "recordedAt": "2026-12-28T12:18:35.589Z",
+  "jobResult": "success",
+  "checks": {
+    "simplicity": {
+      "schemaVersion": 1,
+      "name": "simplicity",
+      "startedAt": "2026-12-28T12:17:56.540Z",
+      "completedAt": "2026-12-28T12:17:58.902Z",
+      "processExitCode": 0,
+      "status": "passed",
+      "counts": {
+        "tests": 101,
+        "pass": 101,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    "accounts": {
+      "schemaVersion": 1,
+      "name": "accounts",
+      "startedAt": "2026-12-28T12:17:58.963Z",
+      "completedAt": "2026-12-28T12:18:20.073Z",
+      "processExitCode": 0,
+      "status": "passed",
+      "counts": {
+        "tests": 306,
+        "pass": 306,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    "ui": {
+      "schemaVersion": 1,
+      "name": "ui",
+      "startedAt": "2026-12-28T12:18:20.190Z",
+      "completedAt": "2026-12-28T12:18:20.220Z",
+      "processExitCode": 0,
+      "status": "passed"
+    },
+    "feeds": {
+      "schemaVersion": 1,
+      "name": "feeds",
+      "startedAt": "2026-12-28T12:18:20.258Z",
+      "completedAt": "2026-12-28T12:18:20.813Z",
+      "processExitCode": 0,
+      "status": "passed",
+      "feeds": [
+        {
+          "seriesId": "simplicity:kiwisaver:high-growth",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:kiwisaver:growth",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:kiwisaver:balanced",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:kiwisaver:default",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:kiwisaver:conservative",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:kiwisaver:defensive",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:high-growth",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:growth",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:balanced",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:conservative",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:nz-share",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:nz-bond",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:nz-cash",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:hedged-global-share",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:unhedged-global-share",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        },
+        {
+          "seriesId": "simplicity:investment:hedged-global-bond",
+          "httpStatus": 200,
+          "parsePassed": true,
+          "asOfDate": "2026-12-22"
+        }
+      ]
+    }
+  },
+  "outcome": "passed",
+  "deployed": false,
+  "remoteMigrationApplied": false,
+  "alertsActivated": false,
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52293260316"
+}
