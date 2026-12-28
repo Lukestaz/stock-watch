@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "workflow": "Dashboard regression tests",
+  "sourceBranch": "main",
+  "testedCommit": "06e33d38925183a5cf901f62194641c4950dd394",
+  "runId": "52290465264",
+  "runNumber": "63",
+  "runAttempt": "1",
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52290465264",
+  "generatedAt": "2026-12-28T12:03:27.189Z",
+  "jobResult": "success",
+  "outcome": "passed",
+  "reportState": "available",
+  "reportError": null,
+  "counts": {
+    "passed": 113,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1
+  },
+  "browsers": {
+    "chromium-desktop": {
+      "passed": 57,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0
+    },
+    "webkit-mobile": {
+      "passed": 56,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1
+    }
+  },
+  "failures": [],
+  "skips": [
+    {
+      "browser": "webkit-mobile",
+      "title": "watchlist.spec.mjs > a plain scroll over the chart does not zoom it"
+    }
+  ],
+  "errors": []
+}

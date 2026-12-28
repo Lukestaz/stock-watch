@@ -2,31 +2,31 @@
   "schemaVersion": 1,
   "workflow": "Dashboard regression tests",
   "sourceBranch": "main",
-  "testedCommit": "aec34399b3c6a082239083522280eebbaa0cc5b7",
-  "runId": "52288633362",
-  "runNumber": "61",
+  "testedCommit": "06e33d38925183a5cf901f62194641c4950dd394",
+  "runId": "52290465264",
+  "runNumber": "63",
   "runAttempt": "1",
-  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52288633362",
-  "generatedAt": "2026-12-28T11:50:43.788Z",
+  "runUrl": "https://github.com/Lukestaz/stock-watch/actions/runs/52290465264",
+  "generatedAt": "2026-12-28T12:03:27.189Z",
   "jobResult": "success",
   "outcome": "passed",
   "reportState": "available",
   "reportError": null,
   "counts": {
-    "passed": 107,
+    "passed": 113,
     "failed": 0,
     "flaky": 0,
     "skipped": 1
   },
   "browsers": {
     "chromium-desktop": {
-      "passed": 54,
+      "passed": 57,
       "failed": 0,
       "flaky": 0,
       "skipped": 0
     },
     "webkit-mobile": {
-      "passed": 53,
+      "passed": 56,
       "failed": 0,
       "flaky": 0,
       "skipped": 1
