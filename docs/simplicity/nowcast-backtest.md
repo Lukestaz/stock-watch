@@ -68,6 +68,7 @@ The owner accepted this on 2026-12-29: build labelled estimates for the first gr
 - A US day counts only once every input is past 21:00 UTC that day, so a part-day price is never used as a close.
 - The first version of the script treated US trading days as fund days. That was wrong for NZ holidays such as 2026-12-28 and is fixed. The backtest was not affected because it uses official fund dates.
 - The range now uses every past error the backtest bands use. The script had left out the first 60, which made the live range a little too narrow.
+- On the chart, estimates are a dashed purple line with a shaded 95% range in their own strip after the last official price. The strip has a fixed width, so days there are drawn wider. The official line, change figures and table never include them.
 - No estimate is shown when the official price is stale, when inputs are missing, or when the recent average miss is more than 60% of the miss from assuming no change.
 
 ## Run it
