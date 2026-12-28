@@ -5,13 +5,14 @@ function fund(seriesId=highGrowth,base=1){const history=[{asOfDate:'2025-01-01',
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const loaded=async page=>{await expect(page.locator('#result')).toBeVisible();await expect(page.locator('#result')).toHaveAttribute('aria-busy','false');};
 test.beforeEach(async({page,context})=>{
-  page.fundRequests=[];page.blockedRequests=[];page.scriptErrors=[];page.feedHandler=url=>({status:200,body:fund(url.searchParams.get('series'))});
+  page.fundRequests=[];page.marketRequests=[];page.marketHandler=()=>null;page.blockedRequests=[];page.scriptErrors=[];page.feedHandler=url=>({status:200,body:fund(url.searchParams.get('series'))});
   page.on('pageerror',error=>page.scriptErrors.push(error.message));
   await context.route('**/*',async route=>{const request=route.request(),url=new URL(request.url());
+    if(url.origin==='https://api.frankfurter.dev'||url.pathname==='/api/v1/stock'){page.marketRequests.push(url.href);const r=page.marketHandler(url);return route.fulfill({status:r?200:503,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(r||{})});}
     if(url.origin!==origin||request.method()!=='GET'){page.blockedRequests.push(request.method()+' '+url.origin+url.pathname);return route.abort('blockedbyclient');}
     if(url.pathname==='/api/v1/fund'){page.fundRequests.push(url.searchParams.get('series'));const r=await page.feedHandler(url);return r.abort?route.abort('failed'):route.fulfill({status:r.status,contentType:'application/json',body:typeof r.body==='string'?r.body:JSON.stringify(r.body)});}
     if(url.pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
-    if(['/simplicity.html','/simplicity.js','/simplicity-view.mjs'].includes(url.pathname))return route.continue();page.blockedRequests.push(url.pathname);return route.abort('blockedbyclient');
+    if(['/simplicity.html','/simplicity.js','/simplicity-view.mjs','/simplicity-nowcast.mjs'].includes(url.pathname))return route.continue();page.blockedRequests.push(url.pathname);return route.abort('blockedbyclient');
   });
 });
 test.afterEach(async({page})=>{expect(page.blockedRequests).toEqual([]);expect(page.scriptErrors).toEqual([]);});
@@ -91,4 +92,34 @@ for(const single of [false,true])test(single?'single observation':'flat series',
 });
 test('invalid saved preferences use supported defaults',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('stock-watch:simplicity-ui:v1',JSON.stringify({scheme:'unsupported',fund:'not-a-series',range:'bad'})));await page.goto('/simplicity.html');await loaded(page);await expect(page.getByLabel('Scheme',{exact:true})).toHaveValue('kiwisaver');await expect(page.getByLabel('Fund',{exact:true})).toHaveValue(highGrowth);await expect(button(page,'6M')).toHaveAttribute('aria-pressed','true');
+});
+
+// Synthetic market: 420 weekdays ending Tue 3 Nov 2026, with the fund published to Fri 30 Oct.
+const weekdays=[];for(let t=Date.UTC(2026,10,3);weekdays.length<420;t-=864e5)if(![0,6].includes(new Date(t).getUTCDay()))weekdays.unshift(new Date(t).toISOString().slice(0,10));
+const level=(i,k)=>100*Math.exp(.05*Math.sin(i*(.7+k*.31)+k)+.03*Math.sin(i*(1.9+k*.17)));
+const etfs=['SPY','VEA','EEM','ENZL','AGG','BNDX'];
+function syntheticMarket(url){
+  if(url.pathname==='/api/v1/stock'){const symbol=url.searchParams.get('symbol'),k=etfs.indexOf(symbol);return{symbol,historyDataCutoff:'2026-11-04T01:00:00Z',history:weekdays.map((d,i)=>({t:d+'T05:00:00Z',c:level(i,k),l:1}))};}
+  return{base:'NZD',rates:Object.fromEntries(weekdays.map((d,i)=>[d,{USD:level(i,6),EUR:level(i,7),JPY:level(i,8)}]))};
+}
+function syntheticFund(seriesId){const history=weekdays.slice(0,-2).map((asOfDate,i)=>({asOfDate,price:Number((level(i,0)/100*1.5).toFixed(4))}));return{snapshot:{seriesId,currency:'NZD',...history.at(-1),fetchedAt:'2026-11-04T01:00:00Z',freshness:'unchecked'},history,cache:{state:'fresh'}};}
+test('estimates sit apart from official prices and only cover tested funds',async({page})=>{
+  page.marketHandler=syntheticMarket;page.feedHandler=url=>({status:200,body:syntheticFund(url.searchParams.get('series'))});
+  await page.goto('/simplicity.html');await loaded(page);const box=page.locator('#estimate'),price=(level(419,0)/100*1.5);
+  await expect(box).toContainText('Estimate for Tue, 3 Nov 2026');await expect(box).toContainText('Not an official or switch price.');
+  expect(Math.abs(Number((await box.locator('strong').textContent()).slice(1))/price-1)).toBeLessThan(.01);
+  await expect(page.locator('#price-date')).toHaveAttribute('datetime','2026-10-30');await expect(page.locator('#history')).not.toContainText('3 Nov');await expect(page.locator('#chart-readout')).toContainText('30 Oct');
+  await page.getByText('About this estimate').click();await expect(page.locator('#estimate-days li')).toHaveCount(2);await expect(page.locator('#estimate-accuracy')).toContainText('average miss');
+  const asked=page.marketRequests.length;expect(asked).toBe(7);
+  await page.getByLabel('Fund',{exact:true}).selectOption(growth);await expect(page.locator('#name')).toHaveText('KiwiSaver · Growth');await expect(box).toContainText('Estimate for');
+  await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:kiwisaver:defensive');await expect(page.locator('#name')).toHaveText('KiwiSaver · Defensive');await loaded(page);await expect(box).toBeHidden();
+  expect(page.marketRequests.length).toBe(asked);
+});
+test('a market data failure leaves official prices alone',async({page})=>{
+  await page.goto('/simplicity.html');await loaded(page);await expect(page.locator('#estimate')).toContainText('Estimate unavailable right now.');
+  await expect(page.locator('#price')).toHaveText('$1.3900');await expect(page.locator('#status')).toBeHidden();
+});
+test('stale official prices are never extended',async({page})=>{
+  page.marketHandler=syntheticMarket;page.feedHandler=url=>({status:200,body:{...syntheticFund(url.searchParams.get('series')),cache:{state:'stale'}}});
+  await page.goto('/simplicity.html');await loaded(page);await expect(page.locator('#estimate')).toBeHidden();expect(page.marketRequests).toEqual([]);
 });

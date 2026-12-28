@@ -1,4 +1,5 @@
 import { axisTicks, validateFundView } from './simplicity-view.mjs';
+import { canEstimate, estimatePrices, loadMarket } from './simplicity-nowcast.mjs';
 const $ = s => document.querySelector(s), scheme = $('#scheme'), fund = $('#fund'), result = $('#result'), status = $('#status'), reload = $('#reload'), chart = $('#chart');
 const catalogue = { kiwisaver:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['default','Default'],['conservative','Conservative'],['defensive','Defensive']], investment:[['high-growth','High Growth'],['growth','Growth'],['balanced','Balanced'],['conservative','Conservative'],['nz-share','NZ Share'],['nz-bond','NZ Bond'],['nz-cash','NZ Cash'],['hedged-global-share','Hedged Global Share'],['unhedged-global-share','Unhedged Global Share'],['hedged-global-bond','Hedged Global Bond']] };
 const key = 'stock-watch:simplicity-ui:v1';
@@ -64,6 +65,27 @@ function render(data,cache) {
   table();draw();result.hidden=false;
   message(cache==='stale'?'Refresh unavailable — showing stale data dated '+date(s.asOfDate)+'.':s.freshness==='stale'?'Prices are behind the expected publication date.':'','warning');
 }
+// Estimates stay in their own box: never in the price, chart or table.
+let market = null, marketAt = 0;
+async function showEstimate(token,usable) {
+  const box=$('#estimate'), line=$('#estimate-line'), details=$('#estimate-details');
+  box.hidden=!usable||!canEstimate(displayed.snapshot.seriesId);details.hidden=true;details.open=false;$('#estimate-range').textContent='';
+  if(box.hidden)return;
+  line.textContent='Working out the next price…';
+  try {
+    if(!market||Date.now()-marketAt>1800000){marketAt=Date.now();market=loadMarket();market.catch(()=>{market=null;});}
+    const data=await market;if(token!==sequence)return;
+    const official=displayed.snapshot, days=estimatePrices(displayed.history,data), next=days.at(-1);
+    if(!next){box.hidden=true;return;}
+    if(next.averageError>.6*next.noChangeError)throw Error('Estimates are not accurate enough');
+    const price=document.createElement('strong');price.textContent='$'+next.price.toFixed(4);
+    line.replaceChildren('Estimate for '+date(next.date)+': ',price,` (${signed(change(next.price,official.price).percent,2)}%)`);
+    $('#estimate-range').textContent=`95% range $${next.low.toFixed(4)} to $${next.high.toFixed(4)}. Not an official or switch price.`;
+    $('#estimate-days').replaceChildren(...days.map(d=>{const item=document.createElement('li');item.textContent=`${date(d.date)}: $${d.price.toFixed(4)} ($${d.low.toFixed(4)} to $${d.high.toFixed(4)})`;return item;}));
+    $('#estimate-accuracy').textContent=`Over the last ${next.tests} tests this far ahead, the average miss was ${(100*next.averageError).toFixed(2)}%. Assuming no change missed by ${(100*next.noChangeError).toFixed(2)}%.`;
+    details.hidden=false;
+  } catch { if(token===sequence)line.textContent='Estimate unavailable right now.'; }
+}
 async function load() {
   const token=++sequence;controller?.abort();controller=new AbortController();
   const current=controller,timer=setTimeout(()=>current.abort(),20000),series=fund.value;
@@ -71,8 +93,8 @@ async function load() {
   try {
     const response=await fetch('/api/v1/fund?series='+encodeURIComponent(series),{signal:current.signal,cache:'no-store',credentials:'same-origin'});
     if(token!==sequence)return;const body=await response.json();if(token!==sequence)return;
-    if(response.ok)render(validateFundView(body,series),body.cache?.state||'unknown');
-    else if(response.status===503&&body.cache?.state==='stale'&&body.lastSuccessful)render(validateFundView(body.lastSuccessful,series),'stale');
+    if(response.ok){render(validateFundView(body,series),body.cache?.state||'unknown');showEstimate(token,body.cache?.state!=='stale'&&body.snapshot.freshness!=='stale');}
+    else if(response.status===503&&body.cache?.state==='stale'&&body.lastSuccessful){render(validateFundView(body.lastSuccessful,series),'stale');showEstimate(token,false);}
     else message(response.status===404?'Fund preview is not enabled on this deployment.':`Fund prices unavailable (HTTP ${response.status}). Try Refresh.`,'error');
   } catch { if(token===sequence){displayed=null;result.hidden=true;message('Fund prices could not be loaded or validated. Try Refresh.','error');} }
   finally { clearTimeout(timer);if(token===sequence){reload.disabled=false;reload.setAttribute('aria-busy','false');result.setAttribute('aria-busy','false');} }

@@ -1,6 +1,6 @@
 # Simplicity nowcast backtest
 
-Research only. Run 2026-12-29 NZDT. No estimate is shown in the app, stored with official prices or used by any alert.
+Run 2026-12-29 NZDT. The app shows estimates only where [In the app](#in-the-app) says so. None is stored with official prices or used by any alert.
 
 ## Question
 
@@ -58,7 +58,17 @@ Yes for the diversified and global funds. Weak for NZ Share and NZ Bond. Two day
 | Little value, price barely moves | Defensive, NZ Cash |
 | Not ready, needs a local proxy | NZ Share, NZ Bond |
 
-This is a recommendation, not an approval. Showing estimates in the app needs a separate decision.
+The owner accepted this on 2026-12-29: build labelled estimates for the first group only.
+
+## In the app
+
+`site/simplicity-nowcast.mjs` repeats this method in the browser. A test holds it to the Python result.
+
+- It estimates at most three unpublished fund days, the range tested here. Fund days are weekdays except NZ national public holidays, which matches every weekday gap in the official prices from 2024-12-30 to 2026-12-22.
+- A US day counts only once every input is past 21:00 UTC that day, so a part-day price is never used as a close.
+- The first version of the script treated US trading days as fund days. That was wrong for NZ holidays such as 2026-12-28 and is fixed. The backtest was not affected because it uses official fund dates.
+- The range now uses every past error the backtest bands use. The script had left out the first 60, which made the live range a little too narrow.
+- No estimate is shown when the official price is stale, when inputs are missing, or when the recent average miss is more than 60% of the miss from assuming no change.
 
 ## Run it
 
