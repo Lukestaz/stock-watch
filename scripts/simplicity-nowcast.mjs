@@ -1,11 +1,9 @@
 // Estimates of Simplicity unit prices that are not published yet.
-// Same method as research/nowcast/nowcast.py. Results are display only: never stored, never used by alerts.
+// Same method as research/nowcast/nowcast.py. Never used by alerts.
+export const METHOD = 'ridge-1'; // Change this whenever the numbers would change, so tracked results stay separate.
 export const ETFS = ['SPY', 'VEA', 'EEM', 'ENZL', 'AGG', 'BNDX'];
 const FX = ['USD', 'EUR', 'JPY'], RIDGE = 1, TRAIN = 250, MIN_ERRORS = 60;
-export const MAX_DAYS = 3;
-// Funds whose backtest was good enough to show. See docs/simplicity/nowcast-backtest.md.
-const READY = new Set(['kiwisaver:high-growth', 'kiwisaver:growth', 'kiwisaver:balanced', 'kiwisaver:default', 'kiwisaver:conservative', 'investment:high-growth', 'investment:growth', 'investment:balanced', 'investment:conservative', 'investment:hedged-global-share', 'investment:unhedged-global-share', 'investment:hedged-global-bond'].map(id => 'simplicity:' + id));
-export const canEstimate = seriesId => READY.has(seriesId);
+export const MAX_DAYS = 4, MAX_LAG = 2;
 
 const DAY = 86400000, time = iso => Date.parse(iso + 'T00:00:00Z'), iso = ms => new Date(ms).toISOString().slice(0, 10);
 const weekday = ms => new Date(ms).getUTCDay();
@@ -79,35 +77,58 @@ function fit(X, y, from, to) {
   const beta = solve(A, b);
   return row => row.reduce((sum, v, c) => sum + (v - mean[c]) / scale[c] * beta[c], centre);
 }
-// history: official prices, oldest first. Returns one entry per unpublished fund day, or [] when there is nothing to estimate.
-export function estimatePrices(history, { series, until }) {
+const isWeekday = day => ![0, 6].includes(weekday(time(day)));
+// Weekdays whose market data is still missing for a price dated `day`.
+export function weekdaysAfter(until, day) { let n = 0; for (let ms = time(until) + DAY; iso(ms) <= day; ms += DAY) if (isWeekday(iso(ms))) n++; return n; }
+function weekdaysBefore(day, n) { let ms = time(day); while (n) { ms -= DAY; if (isWeekday(iso(ms))) n--; } return iso(ms); }
+// history: official prices, oldest first. Returns one entry per unpublished fund day up to `today`.
+// lag 0 means every market close for that date is known. Lag 1 or 2 means the last one or two weekdays are missing and count as no change.
+export function estimatePrices(history, { series, until }, today = until) {
   const last = history.at(-1), start = series.map(r => r[0][0]).sort().at(-1), ahead = [];
-  for (let ms = time(last.asOfDate) + DAY; iso(ms) <= until && ahead.length < MAX_DAYS; ms += DAY) if (isFundDay(iso(ms))) ahead.push(iso(ms));
+  if (until < last.asOfDate) return [];
+  for (let ms = time(last.asOfDate) + DAY; iso(ms) <= today && ahead.length < MAX_DAYS; ms += DAY) {
+    const date = iso(ms), lag = weekdaysAfter(until, date);
+    if (lag > MAX_LAG) break;
+    if (isFundDay(date)) ahead.push({ date, lag });
+  }
   if (!ahead.length) return [];
-  const known = history.filter(r => r.asOfDate >= start), days = [...known.map(r => r.asOfDate), ...ahead];
-  const levels = series.map(rows => asOf(rows, days)), move = (v, i) => Math.log(v[i] / v[i - 1]);
+  const known = history.filter(r => r.asOfDate >= start), days = [...known.map(r => r.asOfDate), ...ahead.map(a => a.date)];
+  const levels = series.map(rows => asOf(rows, days)), move = (at, i) => Math.log(at(i) / at(i - 1));
+  const features = (i, level) => [...levels.map((_, s) => move(d => level(s, d), i)), ...levels.map((_, s) => move(d => level(s, d), i - 1))];
   const X = [], y = [];
   for (let i = 2; i < days.length; i++) {
-    X.push([...levels.map(v => move(v, i)), ...levels.map(v => move(v, i - 1))]);
+    X.push(features(i, (s, d) => levels[s][d]));
     if (i < known.length) y.push(Math.log(known[i].price / known[i - 1].price));
   }
   if (y.length < TRAIN + MIN_ERRORS + MAX_DAYS || X.some(r => r.some(v => !Number.isFinite(v)))) throw Error('Not enough history');
+  // What was known when the last `lag` weekdays before each past price were still missing.
+  const cuts = [], levelsAtCut = [];
+  for (const { lag } of ahead) if (lag && !cuts[lag]) { cuts[lag] = known.map(r => weekdaysBefore(r.asOfDate, lag)); levelsAtCut[lag] = series.map(rows => asOf(rows, cuts[lag])); }
   const end = y.length - 1, errors = ahead.map(() => []), actuals = ahead.map(() => []); let moves;
   // Each fit sees only prices published by day p. Its errors on later days set the range.
   for (let p = TRAIN - 1; p <= end; p++) {
-    const predict = fit(X, y, p - TRAIN + 1, p); let guess = 0, actual = 0;
-    if (p === end) { moves = ahead.map((_, h) => guess += predict(X[p + 1 + h])); break; }
-    for (let h = 0; h < ahead.length && p + 1 + h <= end; h++) { guess += predict(X[p + 1 + h]); actual += y[p + 1 + h]; errors[h].push(Math.abs(guess - actual)); actuals[h].push(Math.abs(actual)); }
+    const predict = fit(X, y, p - TRAIN + 1, p); let sum = 0, actual = 0;
+    if (p === end) { moves = ahead.map((_, h) => sum += predict(X[p + 1 + h])); break; }
+    for (let h = 0; h < ahead.length && p + 1 + h <= end; h++) {
+      const lag = ahead[h].lag, target = p + 1 + h; actual += y[target]; sum += predict(X[target]);
+      let guess = sum;
+      if (lag) {
+        const cut = cuts[lag][target + 2], level = (s, d) => days[d] <= cut ? levels[s][d] : levelsAtCut[lag][s][target + 2];
+        if (cut < days[p + 2]) continue;
+        guess = 0; for (let r = p + 1; r <= target; r++) guess += predict(features(r + 2, level));
+      }
+      errors[h].push(Math.abs(guess - actual)); actuals[h].push(Math.abs(actual));
+    }
   }
   const average = a => a.reduce((s, v) => s + v, 0) / a.length;
-  return ahead.map((date, h) => {
+  return ahead.flatMap(({ date, lag }, h) => {
     const recent = errors[h].slice(-TRAIN), ranked = [...recent].sort((a, b) => a - b), band = ranked[Math.min(ranked.length, Math.ceil(.95 * (ranked.length + 1))) - 1];
-    return { date, price: last.price * Math.exp(moves[h]), low: last.price * Math.exp(moves[h] - band), high: last.price * Math.exp(moves[h] + band), averageError: average(recent), noChangeError: average(actuals[h].slice(-TRAIN)), tests: recent.length };
+    if (recent.length < MIN_ERRORS) return [];
+    return [{ date, lag, price: last.price * Math.exp(moves[h]), low: last.price * Math.exp(moves[h] - band), high: last.price * Math.exp(moves[h] + band), averageError: average(recent), noChangeError: average(actuals[h].slice(-TRAIN)), tests: recent.length }];
   });
 }
-export async function loadMarket(request = fetch) {
-  const read = async (url, options) => { const r = await request(url, { ...options, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error('Market data unavailable'); return r.json(); };
-  const from = iso(Date.now() - 745 * DAY);
-  const [rates, ...stocks] = await Promise.all([read(`https://api.frankfurter.dev/v1/${from}..?base=NZD&symbols=${FX}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }), ...ETFS.map(s => read('/api/v1/stock?symbol=' + s, { credentials: 'same-origin' }))]);
+export async function loadMarket(request) {
+  const from = iso(Date.now() - 745 * DAY), read = async url => (await request(url)).json();
+  const [rates, ...stocks] = await Promise.all([`https://api.frankfurter.dev/v1/${from}..?base=NZD&symbols=${FX}`, ...ETFS.map(s => 'https://stock-watch-prices.lukestaz.workers.dev/v1/stock?symbol=' + s)].map(read));
   return buildMarket(Object.fromEntries(ETFS.map((s, i) => [s, stocks[i]])), rates);
 }
