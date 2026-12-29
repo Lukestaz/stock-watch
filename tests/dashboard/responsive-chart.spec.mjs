@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+const inside=svg=>svg.locator('text').evaluateAll(nodes=>nodes.every(n=>{const b=n.getBBox(),v=n.ownerSVGElement.viewBox.baseVal;return b.x>=-.5&&b.x+b.width<=v.width+.5&&b.y>=-.5&&b.y+b.height<=v.height+.5;}));
 test('chart typography and pointer geometry respond to desktop/mobile resizing',async({page,context})=>{
  const errors=[],blocked=[];page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',async route=>{
@@ -13,17 +14,20 @@ test('chart typography and pointer geometry respond to desktop/mobile resizing',
   if(u.origin==='https://stock-watch-prices.lukestaz.workers.dev'&&u.pathname==='/v1/stock')return json({symbol:'LUNR',price:11,time,fetchedAt:new Date(now).toISOString(),dataCutoff:new Date(now-16*60000).toISOString(),history,alertsActive:false});
   blocked.push(u.origin);return route.abort('blockedbyclient');
  });
- await page.setViewportSize({width:1280,height:900});await page.goto('/');
+ await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1280,height:900});await page.goto('/');
  const svg=page.locator('svg.chart');await expect(svg.locator('.chart-axis-label').first()).toBeVisible();
  const pixels=()=>svg.locator('.chart-axis-label').first().evaluate(n=>Number(n.getAttribute('font-size'))*n.getScreenCTM().a);
  await expect.poll(pixels).toBeGreaterThan(12);await expect.poll(pixels).toBeLessThanOrEqual(13.2);
- const inspectQuarter=async()=>{const box=await svg.locator('.chart-hit-area').boundingBox();await page.mouse.click(box.x+box.width*.25,box.y+box.height*.5);await expect(page.locator('.readout')).toContainText('4 Jan 2020');};
+ const inspectQuarter=async()=>{const box=await svg.locator('.chart-hit-area').boundingBox();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.move(box.x+box.width*.25,box.y+box.height*.5);await expect(page.locator('.readout')).toContainText('4 Jan 2020');};
  await inspectQuarter();
- const unclipped=()=>svg.locator('text').evaluateAll(nodes=>nodes.every(n=>{const b=n.getBBox();return b.x>=-.5&&b.x+b.width<=900.5&&b.y>=-.5&&b.y+b.height<=480.5;}));
+ const unclipped=()=>inside(svg);
  expect(await unclipped()).toBe(true);
  await page.setViewportSize({width:390,height:844});
- await expect.poll(()=>svg.locator('.chart-axis-label').first().getAttribute('font-size')).toBe('25');
+ await expect.poll(pixels).toBeLessThan(12);expect(await pixels()).toBeGreaterThan(11);
  await expect(page.locator('.readout')).toContainText('4 Jan 2020');await inspectQuarter();expect(await unclipped()).toBe(true);
  await page.setViewportSize({width:1280,height:900});await expect.poll(pixels).toBeLessThanOrEqual(13.2);await inspectQuarter();
+ // The enlarged chart is taller, and turning a phone can change its height alone.
+ await page.locator('.card-toggle').click();const height=async()=>(await svg.boundingBox()).height;await expect.poll(height).toBeGreaterThan(400);await expect.poll(pixels).toBeLessThanOrEqual(13.2);expect(await unclipped()).toBe(true);await inspectQuarter();
+ await page.setViewportSize({width:1280,height:600});await expect.poll(height).toBeLessThan(330);await expect.poll(pixels).toBeGreaterThan(12);expect(await unclipped()).toBe(true);await inspectQuarter();
  expect(blocked).toEqual([]);expect(errors).toEqual([]);
 });
