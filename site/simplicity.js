@@ -136,5 +136,7 @@ $('#history-toggle').addEventListener('click',()=>{expanded=!expanded;table();})
 chart.addEventListener('keydown',event=>{if(!rows.length||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();inspect(event.key==='Home'?0:event.key==='End'?plotted.length-1:inspected+(event.key==='ArrowLeft'?-1:1));});
 function pointer(event) { if(!rows.length)return;const box=chart.getBoundingClientRect(),x=(event.clientX-box.left)*800/box.width;let nearest=0;for(let i=1;i<points.length;i++)if(Math.abs(points[i].x-x)<Math.abs(points[nearest].x-x))nearest=i;inspect(nearest); }
 chart.addEventListener('pointerdown',event=>{chart.focus({preventScroll:true});pointer(event);});
-chart.addEventListener('pointermove',event=>{if(event.pointerType!=='touch'||event.buttons===1)pointer(event);});
+// Scrolling the chart under a resting mouse also sends pointermove. Only a real move may change the inspected day.
+let resting='';
+addEventListener('pointermove',event=>{const at=event.clientX+','+event.clientY,moved=at!==resting;resting=at;if(moved&&chart.contains(event.target)&&(event.pointerType!=='touch'||event.buttons===1))pointer(event);});
 load();

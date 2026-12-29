@@ -118,6 +118,13 @@ test('estimates sit apart from official prices and only cover tested funds',asyn
   for(const id of ['#estimate-path','#early-path','#band','#band-early'])expect(await count(id)).toBe(0);await expect(page.locator('#chart-key')).toBeHidden();await expect(page.locator('#zone-label')).toBeHidden();
   expect(page.marketRequests).toEqual([highGrowth,growth]);
 });
+test('scrolling the chart under a resting mouse keeps the keyboard position',async({page})=>{
+  await page.goto('/simplicity.html');await loaded(page);const chart=page.locator('#chart'),out=page.locator('#chart-readout');await chart.scrollIntoViewIfNeeded();
+  const box=await chart.boundingBox(),x=Math.round(box.x+box.width/3),y=Math.round(box.y+box.height/2);await page.mouse.move(x,y);await expect(out).not.toContainText('4 Nov');
+  await chart.focus();await chart.press('End');await expect(out).toContainText('4 Nov');
+  const move=dx=>chart.evaluate((e,[clientX,clientY])=>e.dispatchEvent(new PointerEvent('pointermove',{clientX,clientY,pointerType:'mouse',bubbles:true})),[x+dx,y]);
+  await move(0);await expect(out).toContainText('4 Nov');await move(20);await expect(out).not.toContainText('4 Nov');
+});
 test('tracked estimates are compared with official prices',async({page})=>{
   page.marketHandler=estimated([day('2026-11-04',1.38),day('2026-11-05',1.4,true)],{afterClose:{count:4,inside:3,averageMiss:.0021,noChangeMiss:.0064},beforeClose:{count:2,inside:2,averageMiss:.005,noChangeMiss:.0064},recent:[{date:'2026-11-04',estimate:1.38,low:1.36,high:1.4,official:1.39,beforeClose:false}]});
   await page.goto('/simplicity.html');await loaded(page);
