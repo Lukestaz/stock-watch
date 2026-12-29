@@ -125,6 +125,10 @@ test('the crosshair shows only while a day is being inspected',async({page})=>{
  await page.goto('/');await ready(page);const card=page.locator('#cards article').first(),lines=card.locator('svg.chart line[stroke-dasharray="2 3"]');
  const shown=value=>expect.poll(()=>lines.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('visibility')).join())).toBe(value+','+value);
  await shown('hidden');await card.locator('svg.chart').press('ArrowLeft');await shown('visible');await card.locator('svg.chart').press('End');await shown('hidden');
+ // A mouse leaving the chart clears the day it was pointing at, but not one chosen with the keyboard.
+ await page.setViewportSize({width:1280,height:900});const area=await card.locator('.chart-hit-area').boundingBox(),y=area.y+area.height/2,away=()=>page.mouse.move(area.x+area.width/2,5);
+ await page.mouse.move(area.x+area.width*.3,y);await page.mouse.move(area.x+area.width*.4,y);await shown('visible');await away();await shown('hidden');
+ await page.mouse.move(area.x+area.width*.4,y);await shown('visible');await card.locator('svg.chart').press('End');await card.locator('svg.chart').press('ArrowLeft');await away();await expect(card.locator('.readout')).toContainText('8 Jan 2020');await shown('visible');
 });
 test('refresh without new data keeps the same cards and keyboard focus',async({page})=>{
  await page.goto('/');await ready(page);const toggle=page.getByRole('button',{name:'Edit LUNR target',exact:true});

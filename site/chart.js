@@ -31,7 +31,7 @@ function chart(parent,stock){
  const left=slider('Range start'),right=slider('Range end');
  const back=add('button','← Earlier',controls),forward=add('button','Later →',controls);
  const summary=add('p','',parent,'muted chart-summary');
- const W=900,L=18;let T=40,B=415,R=820,chartWidth=0,chartHeight=0,inspectedIndex=null;
+ const W=900,L=18;let T=40,B=415,R=820,chartWidth=0,chartHeight=0,inspectedIndex=null,hovering=false;
  function node(tag,attrs,text){const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(tag==='line'||tag==='polyline')n.setAttribute('vector-effect','non-scaling-stroke');if(text!==undefined)n.textContent=text;svg.append(n);return n;}
  let overlay,vertical,horizontal,dot,ys,xs;
  function inspect(index,crosshair=index!==end){inspectedIndex=index;selections.get(stock.symbol).inspected=index===end?null:bars[index].t.slice(0,10);const b=bars[index],x=xs(index),y=ys(b.c);vertical.setAttribute('x1',x);vertical.setAttribute('x2',x);horizontal.setAttribute('y1',y);horizontal.setAttribute('y2',y);dot.setAttribute('cx',x);dot.setAttribute('cy',y);for(const n of [vertical,horizontal])n.setAttribute('visibility',crosshair?'visible':'hidden');readout.textContent=dateLabel(b.t)+' · Close '+money(b.c)+' · Low '+money(b.l);}
@@ -56,9 +56,10 @@ function chart(parent,stock){
   vertical=node('line',{x1:L,x2:L,y1:T,y2:B,stroke:'#cad9ed','stroke-dasharray':'2 3',visibility:'hidden'});horizontal=node('line',{x1:L,x2:R,y1:T,y2:T,stroke:'#cad9ed','stroke-dasharray':'2 3',visibility:'hidden'});dot=node('circle',{r:3.5*W/chartWidth,fill:'#fff'});
   overlay=node('rect',{class:'chart-hit-area',x:L,y:T,width:R-L,height:B-T,fill:'transparent'});
   function position(e){const rect=svg.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*W;return Math.max(start,Math.min(end,Math.round(start+(x-L)/(R-L)*(end-start))));}
-  overlay.addEventListener('pointermove',e=>{if(spot(e)!==resting)inspect(position(e));});overlay.addEventListener('pointerdown',e=>inspect(position(e)));
+  function point(e){hovering=e.pointerType==='mouse';inspect(position(e));}
+  overlay.addEventListener('pointermove',e=>{if(spot(e)!==resting)point(e);});overlay.addEventListener('pointerdown',point);
   // Leaving with the mouse goes back to the latest day. A tapped or keyed day stays.
-  overlay.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&spot(e)!==resting)inspect(end);});
+  overlay.addEventListener('pointerleave',e=>{if(!hovering||spot(e)===resting)return;hovering=false;inspect(end);});
   overlay.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();preset=null;const anchor=position(e),old=Math.max(1,end-start),span=Math.min(bars.length-1,Math.max(4,Math.round(old*(e.deltaY>0?1.25:.8))));const ratio=(anchor-start)/old;start=Math.max(0,Math.min(bars.length-1-span,Math.round(anchor-span*ratio)));end=Math.min(bars.length-1,start+span);draw();},{passive:false});
   const move=(view.at(-1).c/view[0].c-1)*100;rangeChange.textContent=view.length>1&&Number.isFinite(move)?(preset&&preset!=='All'?preset:'Range')+' '+percent(move):'';rangeChange.title='Change in closing price from the first to the last day shown';
   summary.textContent='Lowest '+money(Math.min(...view.map(b=>b.l)))+' · History from '+dateLabel(bars[0].t);
@@ -69,7 +70,7 @@ function chart(parent,stock){
  from.onchange=()=>{if(!from.value)return;preset=null;start=Math.min(dateIndex(from.value),end);draw();};to.onchange=()=>{if(!to.value)return;preset=null;end=Math.max(dateIndex(to.value,true),start);draw();};
  left.oninput=()=>{preset=null;start=Math.min(+left.value,end);draw();};right.oninput=()=>{preset=null;end=Math.max(+right.value,start);draw();};
  function pan(dir){const step=Math.max(1,Math.round((end-start+1)/4)),delta=dir<0?-Math.min(step,start):Math.min(step,bars.length-1-end);start+=delta;end+=delta;preset=null;draw();}
- svg.addEventListener('keydown',e=>{const key={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];if(key===undefined)return;e.preventDefault();inspect(Math.max(start,Math.min(end,(inspectedIndex??end)+key)));});
+ svg.addEventListener('keydown',e=>{const key={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];if(key===undefined)return;e.preventDefault();hovering=false;inspect(Math.max(start,Math.min(end,(inspectedIndex??end)+key)));});
  back.onclick=()=>pan(-1);forward.onclick=()=>pan(1);reset.onclick=()=>period(sharedRange);targetButton.onclick=()=>{showTarget=!showTarget;draw();};
  if(saved&&!saved.preset){start=dateIndex(saved.from);end=Math.max(start,dateIndex(saved.to,true));draw();}else period(sharedRange);periods.set(svg,period);
  if(savedInspection){const index=dateIndex(savedInspection);if(index>=start&&index<=end)inspect(index);}

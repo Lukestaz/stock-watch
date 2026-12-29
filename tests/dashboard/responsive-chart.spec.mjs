@@ -23,7 +23,7 @@ test('chart typography and pointer geometry respond to desktop/mobile resizing',
  const unclipped=()=>inside(svg);
  expect(await unclipped()).toBe(true);
  await page.setViewportSize({width:390,height:844});
- await expect.poll(pixels).toBeLessThan(12);expect(await pixels()).toBeGreaterThan(11);
+ await expect.poll(async()=>{const size=await pixels();return size>11&&size<12;}).toBe(true);
  await expect(page.locator('.readout')).toContainText('4 Jan 2020');await inspectQuarter();expect(await unclipped()).toBe(true);
  await page.setViewportSize({width:1280,height:900});await expect.poll(pixels).toBeLessThanOrEqual(13.2);await inspectQuarter();
  // The enlarged chart is taller, and turning a phone can change its height alone.
