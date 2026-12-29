@@ -78,9 +78,10 @@ test('failed price refresh retains previously validated quote',async({page})=>{
  await expect(card.locator('.market-data-warning')).toContainText('Retaining older snapshot');
  expect(await saved(page)).toEqual(initial);
 });
-test('listing names appear under ticker headings',async({page})=>{
+test('company names appear under ticker headings without the share type',async({page})=>{
  await page.goto('/');await ready(page);
- await expect(page.locator('.stock-listing-name')).toHaveText(Object.values(names));
+ await expect(page.locator('.stock-listing-name')).toHaveText(['Example Lunar Listing Class A','Example Flight Listing']);
+ await expect(page.locator('.stock-listing-name').nth(1)).toHaveAttribute('title',names.FLY);
 });
 const range=(page,name)=>page.getByRole('group',{name:'Range for all charts'}).getByRole('button',{name,exact:true});
 test('one range control applies to every chart and is remembered',async({page})=>{
@@ -95,14 +96,39 @@ test('Save appears only for a changed target; Enter saves and Escape restores',a
  await input().fill('12.5');await expect(save()).toBeVisible();await expect(remove()).toBeHidden();await input().press('Escape');await expect(input()).toHaveValue(before);await expect(save()).toBeHidden();
  await input().fill('12.5');await input().press('Enter');await expect.poll(async()=>(await saved(page)).stocks.find(s=>s.ticker==='LUNR').target).toBe(12.5);await expect(save()).toBeHidden();
 });
-test('chart range, inspected day and open options survive a refresh with new prices',async({page})=>{
+test('chart range, inspected day and enlarged card survive a refresh with new prices',async({page})=>{
  await page.goto('/');await ready(page);const card=page.locator('#cards article').first();
- await range(page,'1Y').click();await card.locator('.chart-options > summary').click();
+ await range(page,'1Y').click();await card.locator('.card-toggle').click();
  await card.locator('svg.chart').focus();await card.locator('svg.chart').press('ArrowLeft');await expect(card.locator('.readout')).toContainText('8 Jan 2020');
  await card.evaluate(n=>{n.dataset.old='true';});testState.get(page).price=10.5;await refresh(page);
  await expect(card.locator('.stock-value')).toHaveText('$10.50');await expect(card).not.toHaveAttribute('data-old','true');
  await expect(range(page,'1Y')).toHaveAttribute('aria-pressed','true');
- await expect(card.locator('.readout')).toContainText('8 Jan 2020');await expect(card.locator('.chart-options')).toHaveAttribute('open','');
+ await expect(card.locator('.readout')).toContainText('8 Jan 2020');await expect(card.locator('.card-toggle')).toHaveAttribute('aria-expanded','true');await expect(card.locator('.chart-options')).toBeVisible();
+});
+const open=page=>page.locator('#cards article.expanded');
+test('one card at a time enlarges to the full row and Escape shrinks it',async({page})=>{
+ await page.setViewportSize({width:1000,height:800});await page.goto('/');await ready(page);const lunr=page.locator('#cards article').nth(0),fly=page.locator('#cards article').nth(1),box=n=>n.evaluate(e=>{const r=e.getBoundingClientRect();return {y:r.y+scrollY,width:r.width};});
+ const before=await box(fly);expect((await box(lunr)).y).toBe(before.y);await expect(fly.locator('.chart-options')).toBeHidden();
+ await fly.locator('.stock-proximity').click();await expect(fly).toHaveClass(/expanded/);await expect(fly.locator('.chart-options')).toBeVisible();
+ // It takes its own row's place, so its neighbour moves below and leaves no gap above.
+ await expect.poll(async()=>(await box(fly)).width).toBeGreaterThan(before.width*1.9);expect((await box(fly)).y).toBe(before.y);expect((await box(lunr)).y).toBeGreaterThan(before.y+300);
+ await lunr.getByRole('button',{name:'LUNR',exact:true}).click();await expect(open(page)).toHaveCount(1);await expect(lunr).toHaveClass(/expanded/);
+ await page.keyboard.press('Escape');await expect(open(page)).toHaveCount(0);await expect(lunr.getByRole('button',{name:'LUNR',exact:true})).toBeFocused();
+});
+test('editing a target or using the chart tools does not resize the card',async({page})=>{
+ await page.goto('/');await ready(page);const card=page.locator('#cards article').first();
+ await card.getByRole('button',{name:'Edit LUNR target',exact:true}).click();await expect(open(page)).toHaveCount(0);await card.getByRole('button',{name:'Cancel',exact:true}).click();
+ await card.locator('.card-toggle').click();await card.getByRole('button',{name:'Target line',exact:true}).click();await expect(card.locator('.chart-target-label')).toHaveCount(0);
+ await card.locator('svg.chart').click();await expect(open(page)).toHaveCount(1);await card.locator('.stock-value').click();await expect(open(page)).toHaveCount(0);
+});
+test('the crosshair shows only while a day is being inspected',async({page})=>{
+ await page.goto('/');await ready(page);const card=page.locator('#cards article').first(),lines=card.locator('svg.chart line[stroke-dasharray="2 3"]');
+ const shown=value=>expect.poll(()=>lines.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('visibility')).join())).toBe(value+','+value);
+ await shown('hidden');await card.locator('svg.chart').press('ArrowLeft');await shown('visible');await card.locator('svg.chart').press('End');await shown('hidden');
+ // A mouse leaving the chart clears the day it was pointing at, but not one chosen with the keyboard.
+ await page.setViewportSize({width:1280,height:900});const area=await card.locator('.chart-hit-area').boundingBox(),y=area.y+area.height/2,away=()=>page.mouse.move(area.x+area.width/2,5);
+ await page.mouse.move(area.x+area.width*.3,y);await page.mouse.move(area.x+area.width*.4,y);await shown('visible');await away();await shown('hidden');
+ await page.mouse.move(area.x+area.width*.4,y);await shown('visible');await card.locator('svg.chart').press('End');await card.locator('svg.chart').press('ArrowLeft');await away();await expect(card.locator('.readout')).toContainText('8 Jan 2020');await shown('visible');
 });
 test('refresh without new data keeps the same cards and keyboard focus',async({page})=>{
  await page.goto('/');await ready(page);const toggle=page.getByRole('button',{name:'Edit LUNR target',exact:true});
