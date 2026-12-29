@@ -10,7 +10,10 @@ function paint(){
  for(const [i,card] of all.entries()){const open=i===at,button=card.querySelector('.card-toggle');card.classList.toggle('expanded',open);card.style.order=at<0?'':String(open?2*rowStart-1:2*i);if(!button)continue;button.setAttribute('aria-expanded',String(open));button.title=open?'Shrink card':'Enlarge card';button.querySelector('path').setAttribute('d',PATHS[open?'close':'open']);}
 }
 function setExpanded(symbol,focus=false){
- const subject=symbol??expanded,change=()=>{expanded=symbol;paint();const card=cards().find(c=>symbolOf(c)===subject);if(!card)return;if(focus)card.querySelector('.card-toggle').focus({preventScroll:true});const box=card.getBoundingClientRect();if(box.top<0||box.bottom>innerHeight)card.scrollIntoView({block:box.height>innerHeight||box.top<0?'start':'nearest'});};
+ const subject=symbol??expanded;
+ // Focus now. The change below can run a frame later, by when focus may have moved on.
+ if(focus)cards().find(c=>symbolOf(c)===subject)?.querySelector('.card-toggle').focus({preventScroll:true});
+ const change=()=>{expanded=symbol;paint();const card=cards().find(c=>symbolOf(c)===subject);if(!card)return;const box=card.getBoundingClientRect();if(box.top<0||box.bottom>innerHeight)card.scrollIntoView({block:box.height>innerHeight||box.top<0?'start':'nearest'});};
  if(!document.startViewTransition||matchMedia('(prefers-reduced-motion:reduce)').matches)return change();
  const names=on=>{for(const [i,c] of cards().entries())c.style.viewTransitionName=on?'card-'+i:'';};names(true);const move=document.startViewTransition(change);move.ready.catch(()=>{});move.finished.finally(()=>names(false));
 }
