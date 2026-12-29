@@ -193,7 +193,9 @@ jobs:
           const cash=await get('/api/v1/fund?series=simplicity:investment:nz-cash');
           assert.notEqual(cash.status,404,'NZ Cash fund route unavailable');
           assert.ok([200,503].includes(cash.status),'Unexpected NZ Cash fund route status '+cash.status);
-          const estimates=await get('/api/v1/estimates?series=simplicity:kiwisaver:high-growth');
+          // For up to a minute after a deploy some requests still reach the previous version. Wait, then require 200.
+          let estimates;
+          for(let i=0;i<10;i++){estimates=await get('/api/v1/estimates?series=simplicity:kiwisaver:high-growth');if(estimates.status!==404)break;await new Promise(resolve=>setTimeout(resolve,8000));}
           assert.equal(estimates.status,200,'Fund estimates route returned '+estimates.status);
           assert.equal((await estimates.json()).notice?.official,false,'Fund estimates route missing notice');
           const pub=await fetch(process.env.APP_URL+'/api/public/v1/fund?series=simplicity:kiwisaver:high-growth',{headers:{Origin:'https://example.invalid'},redirect:'error',signal:AbortSignal.timeout(20000)});

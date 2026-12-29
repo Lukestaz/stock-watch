@@ -1,13 +1,14 @@
 # Simplicity feature handover
 
-## Current state, 2026-12-28 NZDT
+## Current state, 2026-12-29 NZDT
 
-- Live build, read from `/api/health` on 2026-12-29: `70feaa4f6cc6757b339edaa30057560f325c5eee` (PR #47, estimates on the fund chart). Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52294867377. Previous build: `06e33d3` (PR #43, labelled estimates): https://github.com/Lukestaz/stock-watch/actions/runs/52291027800. The Simplicity routes did not change in this release.
+- Live build, read from `/api/health` on 2026-12-29: `e8138d110b6028da0d38d494ddbbfd83600263bf` (PR #49, tracked estimates). Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52504554643. That run is marked failed: the deploy step finished, then the new estimates check got a 404 while the previous version was still answering some requests. The route returned 200 on eight of eight requests soon after, and the checks the run skipped passed when run by hand. The workflow now waits before it checks. Previous build: `70feaa4` (PR #47): https://github.com/Lukestaz/stock-watch/actions/runs/52294867377.
+- Migration 0011 applied and verified: https://github.com/Lukestaz/stock-watch/actions/runs/52504078490. Recovery point 2026-12-29T10:47:11Z.
 - Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
-- Off: fund monitoring, fund alerts, scheduled feed refresh. Forward scenarios are not published.
-- Live: labelled estimates of unpublished prices for twelve of the sixteen series, worked out in the browser and drawn on the chart in their own marked strip. Checked on the live page on 2026-12-29: twelve show an estimate and the strip, and NZ Share, NZ Bond, NZ Cash and Defensive show neither. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
-- Built, not yet live: server-made estimates through the current day, stored and scored against official prices. Needs migration 0011, a deploy and the scheduled job on `main`. Until then the live page still works estimates out in the browser. See [storage and tracking](simplicity/nowcast-backtest.md#storage-and-tracking).
-- Open: fund identity and freshness policy, redistribution terms, and whether to refresh stored feeds on a schedule (most series read `stale` or `missing` in the bulk route until someone requests them).
+- Off: fund monitoring and fund alerts. The estimates job also refreshes the feeds of its twelve series, because it reads them through the app. Forward scenarios are not published.
+- Live: labelled estimates of unpublished prices for twelve of the sixteen series, through the current day. A GitHub job makes them every two hours, stores them apart from official prices and the page scores them once official prices arrive. The first run stored 24 estimates for 2026-12-24 and 2026-12-29: https://github.com/Lukestaz/stock-watch/actions/runs/52504202525. It was started by hand, so the schedule itself has not been seen to run yet. No estimate has an official price to be scored against yet.
+- Checked on the live page on 2026-12-29: twelve series show an estimate, a line for today and the chart strip. NZ Share, NZ Bond, NZ Cash and Defensive show none. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
+- Open: fund identity and freshness policy, redistribution terms, and whether to refresh the other four feeds on a schedule (they can read `stale` or `missing` in the bulk route until someone requests them).
 
 Everything below is dated history.
 
