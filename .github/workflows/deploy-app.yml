@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app 70feaa4 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        description: 'Type DEPLOY stock-watch-app e8138d1 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: 70feaa4f6cc6757b339edaa30057560f325c5eee
+      RELEASE_SHA: e8138d110b6028da0d38d494ddbbfd83600263bf
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 70feaa4 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app e8138d1 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: 70feaa4f6cc6757b339edaa30057560f325c5eee
+          ref: e8138d110b6028da0d38d494ddbbfd83600263bf
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -193,6 +193,9 @@ jobs:
           const cash=await get('/api/v1/fund?series=simplicity:investment:nz-cash');
           assert.notEqual(cash.status,404,'NZ Cash fund route unavailable');
           assert.ok([200,503].includes(cash.status),'Unexpected NZ Cash fund route status '+cash.status);
+          const estimates=await get('/api/v1/estimates?series=simplicity:kiwisaver:high-growth');
+          assert.equal(estimates.status,200,'Fund estimates route returned '+estimates.status);
+          assert.equal((await estimates.json()).notice?.official,false,'Fund estimates route missing notice');
           const pub=await fetch(process.env.APP_URL+'/api/public/v1/fund?series=simplicity:kiwisaver:high-growth',{headers:{Origin:'https://example.invalid'},redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.notEqual(pub.status,404,'Public fund route unavailable');
           assert.ok([200,503].includes(pub.status),'Unexpected public fund route status '+pub.status);
@@ -210,5 +213,5 @@ jobs:
           }
           const bulkPreflight=await fetch(process.env.APP_URL+'/api/public/v1/funds',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.equal(bulkPreflight.status,204,'Public bulk fund route preflight must return 204');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app cron */15 13-21 * * 1-5 (UTC) registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204. Missing alert secrets, if any, were copied from repository secrets before deployment. No migrations or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app cron */15 13-21 * * 1-5 (UTC) registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204; fund estimates route returned HTTP '+estimates.status+'. Missing alert secrets, if any, were copied from repository secrets before deployment. No migrations or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
           JS
