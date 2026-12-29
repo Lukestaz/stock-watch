@@ -48,6 +48,16 @@ class NowcastTests(unittest.TestCase):
         self.assertGreater(s['removed'], 80)
         self.assertGreater(s['cover95'], 88)
 
+    def test_early_estimates_ignore_moves_after_the_cutoff(self):
+        market, prices = world()
+        days, X, y = n.rows_for(market, prices)
+        cutoff = days[301]
+        before = n.predict_early(market, days, X, y, 300, 302, cutoff)
+        changed = {p: {d: v * (2 if d > cutoff else 1) for d, v in s.items()} for p, s in market.items()}
+        _, X2, _ = n.rows_for(changed, prices)
+        self.assertEqual(before, n.predict_early(changed, days, X2, y, 300, 302, cutoff))
+        self.assertAlmostEqual(n.predict(X, y, 300, 302), n.predict_early(market, days, X, y, 300, 302, days[302]))
+
     def test_no_estimate_when_official_prices_are_current(self):
         market, prices = world()
         self.assertEqual(n.estimate(market, prices, []), [])

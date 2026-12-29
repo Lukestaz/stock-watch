@@ -1,0 +1,28 @@
+# Works out fund price estimates and stores new ones in D1. Never edits existing rows, deploys or sends anything.
+name: Simplicity estimates
+on:
+  workflow_dispatch:
+  schedule:
+    # Every two hours. 21:40 UTC is just after US closing prices refresh. 11:40 and 13:40 pick up a new NZ day.
+    - cron: '40 1-23/2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: simplicity-estimates
+  cancel-in-progress: false
+jobs:
+  estimate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Work out and store new estimates
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/simplicity-estimates.mjs

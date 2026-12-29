@@ -8,11 +8,11 @@ test.beforeEach(async({page,context})=>{
   page.fundRequests=[];page.marketRequests=[];page.marketHandler=()=>null;page.blockedRequests=[];page.scriptErrors=[];page.feedHandler=url=>({status:200,body:fund(url.searchParams.get('series'))});
   page.on('pageerror',error=>page.scriptErrors.push(error.message));
   await context.route('**/*',async route=>{const request=route.request(),url=new URL(request.url());
-    if(url.origin==='https://api.frankfurter.dev'||url.pathname==='/api/v1/stock'){page.marketRequests.push(url.href);const r=page.marketHandler(url);return route.fulfill({status:r?200:503,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(r||{})});}
+    if(url.pathname==='/api/v1/estimates'){page.marketRequests.push(url.searchParams.get('series'));const r=page.marketHandler(url);return route.fulfill({status:r?200:503,contentType:'application/json',body:JSON.stringify(r||{})});}
     if(url.origin!==origin||request.method()!=='GET'){page.blockedRequests.push(request.method()+' '+url.origin+url.pathname);return route.abort('blockedbyclient');}
     if(url.pathname==='/api/v1/fund'){page.fundRequests.push(url.searchParams.get('series'));const r=await page.feedHandler(url);return r.abort?route.abort('failed'):route.fulfill({status:r.status,contentType:'application/json',body:typeof r.body==='string'?r.body:JSON.stringify(r.body)});}
     if(url.pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
-    if(['/simplicity.html','/simplicity.js','/simplicity-view.mjs','/simplicity-nowcast.mjs'].includes(url.pathname))return route.continue();page.blockedRequests.push(url.pathname);return route.abort('blockedbyclient');
+    if(['/simplicity.html','/simplicity.js','/simplicity-view.mjs'].includes(url.pathname))return route.continue();page.blockedRequests.push(url.pathname);return route.abort('blockedbyclient');
   });
 });
 test.afterEach(async({page})=>{expect(page.blockedRequests).toEqual([]);expect(page.scriptErrors).toEqual([]);});
@@ -94,40 +94,48 @@ test('invalid saved preferences use supported defaults',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('stock-watch:simplicity-ui:v1',JSON.stringify({scheme:'unsupported',fund:'not-a-series',range:'bad'})));await page.goto('/simplicity.html');await loaded(page);await expect(page.getByLabel('Scheme',{exact:true})).toHaveValue('kiwisaver');await expect(page.getByLabel('Fund',{exact:true})).toHaveValue(highGrowth);await expect(button(page,'6M')).toHaveAttribute('aria-pressed','true');
 });
 
-// Synthetic market: 420 weekdays ending Tue 3 Nov 2026, with the fund published to Fri 30 Oct.
-const weekdays=[];for(let t=Date.UTC(2026,10,3);weekdays.length<420;t-=864e5)if(![0,6].includes(new Date(t).getUTCDay()))weekdays.unshift(new Date(t).toISOString().slice(0,10));
-const level=(i,k)=>100*Math.exp(.05*Math.sin(i*(.7+k*.31)+k)+.03*Math.sin(i*(1.9+k*.17)));
-const etfs=['SPY','VEA','EEM','ENZL','AGG','BNDX'];
-function syntheticMarket(url){
-  if(url.pathname==='/api/v1/stock'){const symbol=url.searchParams.get('symbol'),k=etfs.indexOf(symbol);return{symbol,historyDataCutoff:'2026-11-04T01:00:00Z',history:weekdays.map((d,i)=>({t:d+'T05:00:00Z',c:level(i,k),l:1}))};}
-  return{base:'NZD',rates:Object.fromEntries(weekdays.map((d,i)=>[d,{USD:level(i,6),EUR:level(i,7),JPY:level(i,8)}]))};
-}
-function syntheticFund(seriesId){const history=weekdays.slice(0,-2).map((asOfDate,i)=>({asOfDate,price:Number((level(i,0)/100*1.5).toFixed(4))}));return{snapshot:{seriesId,currency:'NZD',...history.at(-1),fetchedAt:'2026-11-04T01:00:00Z',freshness:'unchecked'},history,cache:{state:'fresh'}};}
+// Official prices end on Wed 4 Nov 2026 at $1.3900.
+const day=(date,price,beforeClose=false)=>({date,price,low:price-.02,high:price+.02,beforeClose,basedOn:'2026-11-04',marketUntil:'2026-11-05',madeAt:'2026-11-05T21:45:00Z',tests:180,averageError:.002,noChangeError:.007});
+const none={afterClose:{count:0},beforeClose:{count:0},recent:[]};
+const estimated=(days=[day('2026-11-05',1.4),day('2026-11-06',1.41,true)],track=none)=>url=>({series:url.searchParams.get('series'),notice:{official:false},estimates:days,track});
 test('estimates sit apart from official prices and only cover tested funds',async({page})=>{
-  page.marketHandler=syntheticMarket;page.feedHandler=url=>({status:200,body:syntheticFund(url.searchParams.get('series'))});
-  await page.goto('/simplicity.html');await loaded(page);const box=page.locator('#estimate'),price=(level(419,0)/100*1.5);
-  await expect(box).toContainText('Estimate for Tue, 3 Nov 2026');await expect(box).toContainText('Not an official or switch price.');
-  expect(Math.abs(Number((await box.locator('strong').textContent()).slice(1))/price-1)).toBeLessThan(.01);
-  await expect(page.locator('#price-date')).toHaveAttribute('datetime','2026-10-30');await expect(page.locator('#history')).not.toContainText('3 Nov');await expect(page.locator('#chart-readout')).toContainText('30 Oct');
-  // On the chart: a separate dashed path in its own strip, with the official line and figures unchanged.
+  page.marketHandler=estimated();
+  await page.goto('/simplicity.html');await loaded(page);const box=page.locator('#estimate');
+  await expect(page.locator('#estimate-line')).toHaveText('Estimate for Thu, 5 Nov 2026: $1.4000 (+0.72%)');await expect(box).toContainText('Not an official or switch price.');
+  await expect(page.locator('#estimate-today')).toHaveText('Fri, 6 Nov 2026: $1.4100 ($1.3900 to $1.4300). Much less certain until the US market closes.');
+  await expect(page.locator('#price-date')).toHaveAttribute('datetime','2026-11-04');await expect(page.locator('#history')).not.toContainText('5 Nov');await expect(page.locator('#chart-readout')).toContainText('4 Nov');
+  // On the chart: separate paths in their own strip, with the official line and figures unchanged.
   const count=async id=>((await page.locator(id).getAttribute('points'))||'').split(' ').filter(Boolean).length;
-  for(const label of ['All','1M','6M']){await button(page,label).click();const xs=(await page.locator('#line').getAttribute('points')).split(' ').map(p=>Number(p.split(',')[0]));expect(Math.max(...xs)).toBeLessThanOrEqual(688);expect(await count('#estimate-path')).toBe(3);expect(await count('#band')).toBe(5);}
-  await expect(page.locator('#chart-key')).toContainText('not official prices');await expect(page.locator('#date-end')).toHaveText('Fri, 30 Oct 2026');
+  for(const label of ['All','1M','6M']){await button(page,label).click();const xs=(await page.locator('#line').getAttribute('points')).split(' ').map(p=>Number(p.split(',')[0]));expect(Math.max(...xs)).toBeLessThanOrEqual(688);for(const id of ['#estimate-path','#early-path'])expect(await count(id)).toBe(2);for(const id of ['#band','#band-early'])expect(await count(id)).toBe(4);}
+  await expect(page.locator('#chart-key')).toContainText('not official prices');await expect(page.locator('#early-key')).toBeVisible();await expect(page.locator('#date-end')).toHaveText('Wed, 4 Nov 2026');
   const chart=page.locator('#chart');await chart.focus();await expect(page.locator('#point')).not.toHaveClass(/estimated/);
-  await chart.press('End');await expect(page.locator('#chart-readout')).toHaveText(/^Tue, 3 Nov 2026 · \$[\d.]+ estimate$/);await expect(page.locator('#point')).toHaveClass(/estimated/);
-  await chart.press('ArrowLeft');await chart.press('ArrowLeft');await expect(page.locator('#chart-readout')).toHaveText(/^Fri, 30 Oct 2026 · \$[\d.]+ NZD$/);
-  await page.getByText('About this estimate').click();await expect(page.locator('#estimate-days li')).toHaveCount(2);await expect(page.locator('#estimate-accuracy')).toContainText('average miss');
-  const asked=page.marketRequests.length;expect(asked).toBe(7);
+  await chart.press('End');await expect(page.locator('#chart-readout')).toHaveText('Fri, 6 Nov 2026 · $1.4100 estimate');await expect(page.locator('#point')).toHaveClass(/estimated/);
+  await chart.press('ArrowLeft');await chart.press('ArrowLeft');await expect(page.locator('#chart-readout')).toHaveText('Wed, 4 Nov 2026 · $1.3900 NZD');
+  await page.getByText('Track record and method').click();await expect(page.locator('#estimate-days li')).toHaveCount(2);await expect(page.locator('#estimate-accuracy')).toContainText('average miss');
+  await expect(page.locator('#track-summary')).toHaveText('No tracked estimate has an official price to compare with yet.');await expect(page.locator('#track')).toBeHidden();
   await page.getByLabel('Fund',{exact:true}).selectOption(growth);await expect(page.locator('#name')).toHaveText('KiwiSaver · Growth');await expect(box).toContainText('Estimate for');
   await page.getByLabel('Fund',{exact:true}).selectOption('simplicity:kiwisaver:defensive');await expect(page.locator('#name')).toHaveText('KiwiSaver · Defensive');await loaded(page);await expect(box).toBeHidden();
-  expect(await count('#estimate-path')).toBe(0);await expect(page.locator('#chart-key')).toBeHidden();await expect(page.locator('#zone-label')).toBeHidden();
-  expect(page.marketRequests.length).toBe(asked);
+  for(const id of ['#estimate-path','#early-path','#band','#band-early'])expect(await count(id)).toBe(0);await expect(page.locator('#chart-key')).toBeHidden();await expect(page.locator('#zone-label')).toBeHidden();
+  expect(page.marketRequests).toEqual([highGrowth,growth]);
 });
-test('a market data failure leaves official prices alone',async({page})=>{
+test('tracked estimates are compared with official prices',async({page})=>{
+  page.marketHandler=estimated([day('2026-11-04',1.38),day('2026-11-05',1.4,true)],{afterClose:{count:4,inside:3,averageMiss:.0021,noChangeMiss:.0064},beforeClose:{count:2,inside:2,averageMiss:.005,noChangeMiss:.0064},recent:[{date:'2026-11-04',estimate:1.38,low:1.36,high:1.4,official:1.39,beforeClose:false}]});
+  await page.goto('/simplicity.html');await loaded(page);
+  // A day that has since been published is not offered as an estimate, and a day before the US close says so.
+  await expect(page.locator('#estimate-line')).toContainText('Thu, 5 Nov 2026');await expect(page.locator('#estimate-range')).toContainText('Much less certain');await expect(page.locator('#estimate-today')).toBeHidden();
+  await page.getByText('Track record and method').click();await expect(page.locator('#track-summary')).toContainText('3 of 4 estimates made after the US close fell inside the 95% range, missing by 0.21% on average.');await expect(page.locator('#track-summary')).toContainText('2 of 2 made before it');
+  await expect(page.locator('#track-rows td')).toHaveText(['4 Nov','$1.3800','$1.3900','−0.72%']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('an estimate failure leaves official prices alone',async({page})=>{
   await page.goto('/simplicity.html');await loaded(page);await expect(page.locator('#estimate')).toContainText('Estimate unavailable right now.');
   await expect(page.locator('#price')).toHaveText('$1.3900');await expect(page.locator('#status')).toBeHidden();
 });
+test('estimates for another fund or with bad numbers are refused',async({page})=>{
+  page.marketHandler=()=>({...estimated()(new URL('http://x/?series='+growth))});await page.goto('/simplicity.html');await loaded(page);await expect(page.locator('#estimate-line')).toHaveText('Estimate unavailable right now.');
+  page.marketHandler=estimated([{...day('2026-11-05',1.4),low:null}]);await button(page,'Refresh').click();await loaded(page);await expect(page.locator('#estimate-line')).toHaveText('Estimate unavailable right now.');await expect(page.locator('#chart-key')).toBeHidden();
+});
 test('stale official prices are never extended',async({page})=>{
-  page.marketHandler=syntheticMarket;page.feedHandler=url=>({status:200,body:{...syntheticFund(url.searchParams.get('series')),cache:{state:'stale'}}});
+  page.marketHandler=estimated();page.feedHandler=url=>({status:200,body:{...fund(url.searchParams.get('series')),cache:{state:'stale'}}});
   await page.goto('/simplicity.html');await loaded(page);await expect(page.locator('#estimate')).toBeHidden();expect(page.marketRequests).toEqual([]);
 });

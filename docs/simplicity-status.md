@@ -6,6 +6,7 @@
 - Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
 - Off: fund monitoring, fund alerts, scheduled feed refresh. Forward scenarios are not published.
 - Live: labelled estimates of unpublished prices for twelve of the sixteen series, worked out in the browser and drawn on the chart in their own marked strip. Checked on the live page on 2026-12-29: twelve show an estimate and the strip, and NZ Share, NZ Bond, NZ Cash and Defensive show neither. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
+- Built, not yet live: server-made estimates through the current day, stored and scored against official prices. Needs migration 0011, a deploy and the scheduled job on `main`. Until then the live page still works estimates out in the browser. See [storage and tracking](simplicity/nowcast-backtest.md#storage-and-tracking).
 - Open: fund identity and freshness policy, redistribution terms, and whether to refresh stored feeds on a schedule (most series read `stale` or `missing` in the bulk route until someone requests them).
 
 Everything below is dated history.
