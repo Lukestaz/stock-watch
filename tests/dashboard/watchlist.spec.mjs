@@ -119,7 +119,10 @@ test('editing a target or using the chart tools does not resize the card',async(
  await page.goto('/');await ready(page);const card=page.locator('#cards article').first();
  await card.getByRole('button',{name:'Edit LUNR target',exact:true}).click();await expect(open(page)).toHaveCount(0);await card.getByRole('button',{name:'Cancel',exact:true}).click();
  await card.locator('.card-toggle').click();await card.getByRole('button',{name:'Target line',exact:true}).click();await expect(card.locator('.chart-target-label')).toHaveCount(0);
- await card.locator('svg.chart').click();await expect(open(page)).toHaveCount(1);await card.locator('.stock-value').click();await expect(open(page)).toHaveCount(0);
+ await card.locator('svg.chart').click();await expect(open(page)).toHaveCount(1);
+ // Only keyboard focus draws an outline.
+ const outline=()=>card.locator('svg.chart').evaluate(n=>getComputedStyle(n).outlineStyle);expect(await outline()).toBe('none');await page.keyboard.press('ArrowLeft');await expect.poll(outline).toBe('solid');
+ await card.locator('.stock-value').click();await expect(open(page)).toHaveCount(0);
 });
 test('the crosshair shows only while a day is being inspected',async({page})=>{
  await page.goto('/');await ready(page);const card=page.locator('#cards article').first(),lines=card.locator('svg.chart line[stroke-dasharray="2 3"]');
