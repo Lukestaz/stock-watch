@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ETFS, buildMarket, estimatePrices, isFundDay, loadMarket } from '../../scripts/simplicity-nowcast.mjs';
+import { ETFS, buildMarket, estimatePrices, isFundDay, loadMarket } from '../src/simplicity-nowcast.mjs';
 const days = [];
 for (let t = Date.UTC(2026, 10, 3); days.length < 420; t -= 864e5) if (![0, 6].includes(new Date(t).getUTCDay())) days.unshift(new Date(t).toISOString().slice(0, 10));
 const level = (i, k) => 100 * Math.exp(.05 * Math.sin(i * (.7 + k * .31) + k) + .03 * Math.sin(i * (1.9 + k * .17)));

@@ -1,5 +1,7 @@
 # Simplicity UI production release - 2026-11-14
 
+Historical. The release workflow and script described here were removed on 2026-12-30. Releases now use `deploy-app.yml`.
+
 Preparation was committed as 49a6fe6a82f38607e9f40fa984686485f7540978. Its verification record passed 72 Simplicity and 95 account/runtime tests, UI syntax and all ten feed checks. Activation fc5bed6a45d6fa879f3fc3a5a251efcfd16112ad triggered release run 43519678057: combined checks succeeded, deployment preflight failed, deploymentAttempted=false and outcome=not-deployed. No upload or migration was recorded.
 
 The original runner incorrectly required friendsAlerts fields absent from the actual account-preview health handler. This correction validates the real health contract and independently requires exactly one plain_text binding for each of FRIENDS_ALERTS_ENABLED=false, FRIENDS_ENROLLMENT_ENABLED=false, FRIENDS_SCHEDULE_ENABLED=false and SIMPLICITY_READ_ONLY=true, before and after upload. Missing, duplicate, mistyped or enabled bindings block deployment. If health supplies optional alert-capability fields, they must also be explicitly false. Seven local guard tests pass, including a synthetic invocation of the real production health handler checked against blob c84c769aeb58464d32a639eeed2457707350abf1. Syntax passed. These are local checks, not a successful deployment.

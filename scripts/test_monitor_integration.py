@@ -10,7 +10,7 @@ MONITOR=Path(__file__).with_name('monitor.py')
 
 class MonitorIntegrationTests(unittest.TestCase):
     def run_monitor(self,targets=None,state=None,bars=None,credentials=True,fail=False,missing=()):
-        email=Mock(side_effect=RuntimeError('synthetic') if fail else None)
+        email=Mock(side_effect=(fail if isinstance(fail,Exception) else RuntimeError('synthetic')) if fail else None)
         whatsapp=Mock()
         def response(request,**kwargs):
             payload={'bars': [] if 'timeframe=1Day' in request.full_url else (bars or [])}
@@ -105,6 +105,12 @@ class MonitorIntegrationTests(unittest.TestCase):
             event=self.event();event['time']=self.bar(minutes=400)['t'];event['late_found_at']=self.bar(minutes=minutes)['t']
             state,email,wa=self.run_monitor(state={'stocks':{'ABC':reconcile_target({},10)},'events':{'old':event}})
             self.assertEqual(state['events']['old']['email'],status)
+
+    def test_send_that_may_have_arrived_is_not_repeated(self):
+        for outcome,status,sends in [('outcome_unknown','unknown',0),('not_sent','accepted',1)]:
+            bar=self.bar();state,_,_=self.run_monitor(bars=[bar],fail=notifications.NotificationError(outcome,'synthetic'))
+            state,email,_=self.run_monitor(state=state,bars=[bar])
+            self.assertEqual(next(iter(state['events'].values()))['email'],status);self.assertEqual(email.call_count,sends)
 
     def test_failed_delivery_retries_same_event(self):
         state,email,wa=self.run_monitor(bars=[self.bar()],fail=True)

@@ -1,10 +1,11 @@
-# Works out fund price estimates and stores new ones in D1. Never edits existing rows, deploys or sends anything.
-name: Simplicity estimates
+# Backup for the app's own estimates timer, and a way to run it by hand. Stores new estimates only. Never edits
+# existing rows, deploys or sends anything. Running both is safe: a repeated estimate is ignored.
+name: Simplicity estimates (backup)
 on:
   workflow_dispatch:
   schedule:
-    # Every two hours. 21:40 UTC is just after US closing prices refresh. 11:40 and 13:40 pick up a new NZ day.
-    - cron: '40 1-23/2 * * *'
+    # GitHub starts timed jobs in this repository only once or twice a day however often they are listed.
+    - cron: '50 12,22 * * *'
 permissions:
   contents: read
 concurrency:
@@ -16,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Work out and store new estimates

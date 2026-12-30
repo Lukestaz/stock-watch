@@ -29,13 +29,13 @@ jobs:
         working-directory: tests/dashboard
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install pinned test runner
@@ -50,7 +50,7 @@ jobs:
         run: npm test -- simplicity.spec.mjs --reporter=list,html,json
       - name: Upload machine-readable results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simplicity-browser-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: tests/dashboard/results.json
@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: warn
       - name: Upload synthetic browser failure evidence
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simplicity-browser-report-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -81,16 +81,16 @@ jobs:
       group: simplicity-browser-results-publisher
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Download this run's browser JSON
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: simplicity-browser-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/simplicity-browser
@@ -104,14 +104,14 @@ jobs:
           RESULTS_PREFIX: simplicity-browser
         run: node tests/dashboard/summarize-results.mjs
       - name: Archive browser-job summary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simplicity-browser-summary-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/simplicity-browser-summary.json
           retention-days: 30
           if-no-files-found: error
       - name: Save browser result without replacing verification results
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SUMMARY_FILE: ${{ runner.temp }}/simplicity-browser-summary.json
         with:

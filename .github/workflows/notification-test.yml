@@ -25,10 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Mocked transport and test-mode checks; no secrets
@@ -44,10 +44,10 @@ jobs:
       group: notification-manual-send
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: At most one test submission; no automatic retry
@@ -67,7 +67,7 @@ jobs:
           python scripts/notification_test.py --channel "$CHANNEL" --output "$RUNNER_TEMP/notification-test.json" "${ARGS[@]}"
       - name: Upload sanitised result only
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: notification-test-result
           path: ${{ runner.temp }}/notification-test.json
@@ -89,12 +89,12 @@ jobs:
     steps:
       - name: Download sanitised result
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: notification-test-result
           path: ${{ runner.temp }}/notification-result
       - name: Publish safe outcome without executing artifacts
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           RESULT_FILE: ${{ runner.temp }}/notification-result/notification-test.json
           CHANNEL: ${{ inputs.channel }}

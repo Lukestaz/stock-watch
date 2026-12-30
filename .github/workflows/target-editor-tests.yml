@@ -14,13 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Run target rule and mocked monitor tests; no sending
@@ -40,13 +40,13 @@ jobs:
         working-directory: tests/dashboard
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install pinned dashboard test runner
@@ -61,7 +61,7 @@ jobs:
         run: npm test -- --reporter=list,html,json
       - name: Upload synthetic test results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: target-editor-browser-results
           path: |
@@ -86,12 +86,12 @@ jobs:
     steps:
       - name: Download this run's synthetic results
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: target-editor-browser-results
           path: ${{ runner.temp }}/target-editor-results
       - name: Publish bounded branch-specific summary
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           RESULT_FILE: ${{ runner.temp }}/target-editor-results/results.json
           OFFLINE_RESULT: ${{ needs.offline-regressions.result }}

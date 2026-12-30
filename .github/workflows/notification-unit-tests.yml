@@ -17,17 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Run mocked tests and syntax check; no sending
         run: python tests/notifications/run_unit_tests.py --output "$RUNNER_TEMP/notification-unit-results.json"
       - name: Upload unit-test counts
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: notification-unit-results
           path: ${{ runner.temp }}/notification-unit-results.json
@@ -49,12 +49,12 @@ jobs:
     steps:
       - name: Download this run's unit-test data
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: notification-unit-results
           path: ${{ runner.temp }}/notification-unit-results
       - name: Save allowlisted unit-test summary
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           RESULT_FILE: ${{ runner.temp }}/notification-unit-results/notification-unit-results.json
           TEST_JOB_RESULT: ${{ needs.unit-tests.result }}

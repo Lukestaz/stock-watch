@@ -1,4 +1,4 @@
-// Read-only view of tracked estimates against official prices. scripts/simplicity-estimates.mjs writes them.
+// Read-only view of tracked estimates against official prices. simplicity-estimates-run.mjs writes them.
 // Funds whose backtest was good enough to show. See docs/simplicity/nowcast-backtest.md.
 export const ESTIMATED = ['kiwisaver:high-growth', 'kiwisaver:growth', 'kiwisaver:balanced', 'kiwisaver:default', 'kiwisaver:conservative', 'investment:high-growth', 'investment:growth', 'investment:balanced', 'investment:conservative', 'investment:hedged-global-share', 'investment:unhedged-global-share', 'investment:hedged-global-bond'].map(id => 'simplicity:' + id);
 const WINDOW = 180 * 86400000;
@@ -31,18 +31,20 @@ export function summarise(rows, official) {
     }
   };
 }
-export function createEstimatesRoute({ now = () => Date.now() } = {}) {
+// lastRun reports when the job last ran and how many estimates it made. Counts and dates only.
+export function createEstimatesRoute({ now = () => Date.now(), lastRun } = {}) {
   return async function handle(request, env) {
     if (env.SIMPLICITY_READ_ONLY !== 'true') return reply({ error: 'Not found' }, 404);
     const url = new URL(request.url), origin = request.headers.get('Origin'), site = request.headers.get('Sec-Fetch-Site');
     if (!env.APP_ORIGIN || url.origin !== env.APP_ORIGIN || (origin && origin !== env.APP_ORIGIN) || (site && site !== 'same-origin' && site !== 'none')) return reply({ error: 'Origin not allowed' }, 403);
     if (request.method !== 'GET') return reply({ error: 'Method not allowed' }, 405);
-    const keys = [...url.searchParams.keys()], series = url.searchParams.get('series');
-    if (keys.length !== 1 || !ESTIMATED.includes(series)) return reply({ error: 'Unsupported fund series' }, 400);
+    const keys = [...url.searchParams.keys()], series = url.searchParams.get('series'), status = url.pathname.endsWith('/last-run');
+    if (status ? keys.length : keys.length !== 1 || !ESTIMATED.includes(series)) return reply({ error: 'Unsupported fund series' }, 400);
     try {
       const ip = request.headers.get('CF-Connecting-IP');
       if (!ip) return reply({ error: 'Rate limiter unavailable' }, 503);
       if (!(await env.ACCOUNT_LIMIT.limit({ key: 'estimates:' + ip }))?.success) return reply({ error: 'Too many requests' }, 429);
+      if (status) return reply({ lastRun: await lastRun(env) });
       const from = new Date(now() - WINDOW).toISOString().slice(0, 10);
       const [rows, official] = await env.DB.batch([
         env.DB.prepare('SELECT * FROM simplicity_estimates WHERE series_id=? AND for_date>=?').bind(series, from),

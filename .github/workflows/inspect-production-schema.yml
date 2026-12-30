@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Inspect metadata only; no migrations, deployment or application rows
@@ -74,7 +74,7 @@ jobs:
               sys.exit('Production schema inspection failed; no migrations or deployment were attempted. Raw provider errors suppressed.')
           PY
       - name: Retain metadata report for one day
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: production-schema-metadata
           path: ${{ runner.temp }}/stock-watch-schema-inspection/production-schema-metadata.json
