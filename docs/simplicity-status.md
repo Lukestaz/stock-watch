@@ -1,8 +1,8 @@
 # Simplicity feature handover
 
-## Current state, 2026-12-29 NZDT
+## Current state, 2026-12-30 NZDT
 
-- Live build, read from `/api/health` on 2026-12-29: `e8138d110b6028da0d38d494ddbbfd83600263bf` (PR #49, tracked estimates). Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52504554643. That run is marked failed: the deploy step finished, then the new estimates check got a 404 while the previous version was still answering some requests. The route returned 200 on eight of eight requests soon after, and the checks the run skipped passed when run by hand. The workflow now waits before it checks. Previous build: `70feaa4` (PR #47): https://github.com/Lukestaz/stock-watch/actions/runs/52294867377.
+- Live build, read from `/api/health` on 2026-12-30: `4741881c033d4490f5c076b646a882eb8c353fec` (PR #52, stock cards that enlarge on click; no change to the fund pages, database or alerts). Deploy run, passed including its rollout wait from PR #51: https://github.com/Lukestaz/stock-watch/actions/runs/52514089559. Tracked estimates went live the day before in `e8138d1` (PR #49).
 - Migration 0011 applied and verified: https://github.com/Lukestaz/stock-watch/actions/runs/52504078490. Recovery point 2026-12-29T10:47:11Z.
 - Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
 - Off: fund monitoring and fund alerts. The estimates job also refreshes the feeds of its twelve series, because it reads them through the app. Forward scenarios are not published.
