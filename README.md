@@ -25,7 +25,6 @@ Keep `site/`: it is the Cloudflare app's source, not disposable Pages output. Up
 - `Deploy Stock Watch app`: manual only. It deploys one pinned release SHA and needs the exact confirmation text in the workflow. A release needs a reviewed pin change first; merging code or a pin does not deploy. It checks the D1 schema, deploys, then verifies build, account mode, database, frontend, fund routes and anonymous/origin rejection. Monitor and catalogue runs do not republish the app, so its baked `data.json` and `catalog.json` change only on a deploy.
 - `Deploy D1 price cache Worker`: runs manually and automatically when price Worker source changes on main. Runs cache/HTTP tests, checks the existing target and schema, preserves provider secrets, deploys with a build marker, and verifies health plus two AAPL responses.
 - `Publish legacy dashboard retirement notice`: main-only publication of `legacy-pages/`, never `site/`. Monitor/catalogue completions no longer republish the retired dashboard.
-- `deploy-prices.yml`: deprecated no-deployment stub. Use the D1 price workflow instead.
 - Existing monitor and catalogue schedules/configuration remain unchanged. The monitor can send real configured alerts; these release changes do not test delivery or enroll account watchlists.
 
 Deployment uses pinned Wrangler 4.150.0 and the existing database. No workflow in this release applies migrations, rotates credentials or deletes private data. A failed post-deployment check does not automatically roll back uploaded code.

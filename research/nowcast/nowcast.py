@@ -11,7 +11,7 @@ import numpy as np
 PRICES = 'https://stock-watch-prices.lukestaz.workers.dev/v1/stock?symbol='
 FX = 'https://api.frankfurter.dev/v1/{start}..?base=NZD&symbols=USD,EUR,JPY'
 FUNDS = 'https://d1g0vrcwq8cgqg.cloudfront.net/unit-prices/{}.csv'
-# Series id -> official CSV name. The mapping is recorded as unverified in docs/simplicity-status.md.
+# Series id -> official CSV name. The mapping is recorded as unverified in docs/simplicity-history.md.
 SERIES = {
     'kiwisaver:high-growth': 'highgrowth', 'kiwisaver:growth': 'growth', 'kiwisaver:balanced': 'balanced',
     'kiwisaver:default': 'default', 'kiwisaver:conservative': 'conservative', 'kiwisaver:defensive': 'defensive',

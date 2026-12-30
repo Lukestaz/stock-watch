@@ -100,7 +100,9 @@ for eid,e in state['events'].items():
             e[channel]='accepted';public[channel]='last send accepted; delivery not independently verified'
         except Exception as exc:
             errors=True;print(channel,'send failed:',type(exc).__name__)
-            if e['attempts'][channel]>=3:e[channel]='failed'
+            # Unknown means it may well have arrived, so trying again could send it twice.
+            if getattr(exc,'outcome',None)=='outcome_unknown':e[channel]='unknown'
+            elif e['attempts'][channel]>=3:e[channel]='failed'
         save()
 if errors:public['status']='Some operations failed; check Actions logs and data timestamps'
 publicpath.write_text(json.dumps(public))

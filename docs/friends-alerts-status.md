@@ -25,7 +25,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 1. **Watchlist failed to load with an active alert.** Fixed in PR #29. The list stayed read-only while alerts were on until the change described below. PR #28 now pins a release that has the fix.
 2. **429 bursts.** The app called the price Worker without a client address, so all visitors shared one 30 per minute limit. The app now forwards `CF-Connecting-IP` over the existing service binding. The shared upstream limit still applies. Not yet observed in production.
 3. **The legacy GitHub monitor misses alerts.** It is scheduled every 15 minutes on weekdays, but GitHub started it once or twice on most December days. It alerts only on bars up to 60 minutes old and still advances past older ones. Evidence: LUNR (target $10) had a daily low of $9.85 on 2026-12-24. `state/monitor.json` shows the target alert armed before and after that day, and no target event. PR #30 now sends missed target hits for up to 24 hours, labelled as late. Longer gaps can still miss hits.
-4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Not changed.
+4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Fixed in the next release: a send with an unknown outcome is recorded and not repeated.
 5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
 
 ### UI and usability changes, 2026-12-28 (front end only, live in `2af2e8b`)
@@ -38,7 +38,11 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 
 ### Check frequency
 
-Account alerts are checked by the app's Cloudflare cron, `*/15 13-21 * * 1-5` (UTC): every 15 minutes on weekdays, covering US trading hours. The older GitHub monitor has the same 15 minute setting for its own fixed list, but GitHub started it only once or twice on most days in December.
+Account alerts are checked by the app's Cloudflare timer every 15 minutes from 13:00 to 21:59 UTC, meant for weekdays.
+
+**Friday was missed in every release up to `4741881`.** The timer was `*/15 13-21 * * 1-5`. [Cloudflare counts Sunday as 1](https://developers.cloudflare.com/workers/configuration/cron-triggers/), so it runs Sunday to Thursday and skips Friday's US session. The next release uses `mon-fri`. The GitHub monitor's `1-5` is correct, because GitHub counts Monday as 1.
+
+The older GitHub monitor has the same 15 minute setting for its own fixed list, but GitHub started it only once or twice on most days in December.
 
 ### Second UI pass, 2026-12-29 (front end only, tested, not deployed when written)
 
@@ -53,7 +57,9 @@ Account alerts are checked by the app's Cloudflare cron, `*/15 13-21 * * 1-5` (U
 
 1. Check the first scheduled runs for CPU limit errors.
 2. Confirm one verification email and one price alert arrive on the owner's account.
-3. Move the workflows off GitHub actions that target the retired Node 20 runtime (separate change across all workflows).
+3. After the next release, confirm an alert check runs during a Friday US session.
+
+The workflows now use action versions built for Node 24.
 
 Everything below is dated history.
 
@@ -162,7 +168,7 @@ These 14 files were copied verbatim from PR #4 (`feature/multi-user-alerts` at `
 
 - Capacity-full feedback passes its tests in local SQLite and fake DOM conditions. It has not been exercised against real D1 or in a real browser. The diagnosis runs after a failed write, so a slot freed in between can produce the generic conflict message instead.
 - `SYMBOL_CAPACITY.md` (copied from PR #4) still describes capacity refusals as generic conflicts. Capacity-full feedback supersedes that. Other copied documents describe earlier states as unwired; `FRIENDS_RUNTIME.md` and `FRIENDS_UI_RELEASE.md` describe the wired default-off state.
-- `migrate-production-friends-schema.yml` on main asserts a baseline of only migrations `0001` to `0004` and pins an old revision. Production already has all 11, so its preflight would fail. It is stale and should be retired in a separate change.
+- `migrate-production-friends-schema.yml` on main asserts a baseline of only migrations `0001` to `0004` and pins an old revision. Production already has all 11, so it was removed on 2026-12-30 with the other finished one-off workflows.
 - The deploy workflow is pinned to `ca948d2` and its confirmation text. Automatic app deployment is paused pending a reviewed release policy.
 - The deployed page requests prices one symbol per request through the app Worker to the price Worker, whose per-client and upstream limits are each 30 requests per 60 seconds (repository configuration). A watchlist of more than about 30 symbols can exceed that in one refresh, and a failed symbol is retried no sooner than 60 seconds later. Request fan-out against those limits has been read from code but not measured. Options (not started, each needing its own change and approval): pace or batch client requests, raise the limits, or forward the client IP so each user has a separate bucket.
 - The deployed app serves a `site/data.json` baked in at the pinned commit, so the panel's monitor time and legacy targets are frozen until the next app deploy. The monitor itself runs from the repository and keeps committing to main.

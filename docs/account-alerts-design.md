@@ -71,8 +71,8 @@ Accepted by the owner on 2026-12-17 NZDT unless a row says otherwise. Each is a 
 
 | Decision | Accepted value | Basis |
 |---|---|---|
-| Cron cadence | Every 15 minutes on weekdays, in UTC: `*/15 13-21 * * 1-5` | Gap-free needs an interval of 45 minutes or less. 15 minutes gives each bar about three looks, and duplicate events are ignored by the store. Cloudflare crons run in UTC, so the 13 to 21 window is chosen to cover the US open and close in both daylight-saving states. |
-| Cron triggers | One | Cloudflare lists 5 Cron Triggers per account on the free plan. |
+| Cron cadence | Every 15 minutes on weekdays, in UTC: `*/15 13-21 * * mon-fri` (written as `1-5` until 2026-12-30, which Cloudflare reads as Sunday to Thursday) | Gap-free needs an interval of 45 minutes or less. 15 minutes gives each bar about three looks, and duplicate events are ignored by the store. Cloudflare crons run in UTC, so the 13 to 21 window is chosen to cover the US open and close in both daylight-saving states. |
+| Cron triggers | One for alerts. The app uses a second for fund estimates and the price Worker uses one. | Cloudflare lists 5 Cron Triggers per account on the free plan. |
 | Symbol cap | 20 distinct symbols across all accounts for the first activation | Raise only after a staged run measures CPU time, wall time and D1 calls per run. |
 | Schedule `maxSymbols` | Kept equal to the consent cap | The schedule stops the whole run if exceeded, so the two values change together. |
 | Email budgets | Keep 50 a day and 5 a minute globally, 10 a day per user and per destination | See the Gmail note below. |

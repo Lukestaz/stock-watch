@@ -2,13 +2,15 @@ import {createAccountApp} from './account-composition.mjs';
 import {createSimplicityRoute} from './simplicity-route.mjs';
 import {createSimplicityBulkRoute} from './simplicity-bulk.mjs';
 import {createEstimatesRoute} from './simplicity-estimates.mjs';
+import {ESTIMATES_CRON, runEstimates, lastEstimatesRun} from './simplicity-estimates-run.mjs';
+export {EstimatesRunner} from './simplicity-estimates-run.mjs';
 
 // Configuration comes only from deployment bindings, never request input.
 export function createAccountWorker({compose = createAccountApp,
   friendsLoader = () => import('./account-friends-runtime.mjs'),
   fetcher = (input, init) => globalThis.fetch(input, init), clock,
   fund = createSimplicityRoute(), publicFund = createSimplicityRoute({open: true}),
-  bulkFund = createSimplicityBulkRoute(), estimates = createEstimatesRoute()} = {}) {
+  bulkFund = createSimplicityBulkRoute(), estimates = createEstimatesRoute({lastRun: lastEstimatesRun}), estimate = runEstimates} = {}) {
   const apps = new WeakMap(), friends = new WeakMap();
   const getFriends = async env => {
     if (env.ACCOUNTS_ENABLED !== 'true' || env.FRIENDS_ALERTS_ENABLED !== 'true') return null;
@@ -22,7 +24,7 @@ export function createAccountWorker({compose = createAccountApp,
     async fetch(request, env, ctx) {
       const path = new URL(request.url).pathname;
       if (path === '/api/v1/fund') return fund(request, env);
-      if (path === '/api/v1/estimates') return estimates(request, env);
+      if (path === '/api/v1/estimates' || path === '/api/v1/estimates/last-run') return estimates(request, env);
       if (path === '/api/public/v1/fund') return publicFund(request, env);
       if (path === '/api/public/v1/funds') return bulkFund(request, env);
       if (['/api/v1/alert-destination/email','/api/v1/alert-destination/email/verify','/api/v1/alert-consent/email'].includes(path)) {
@@ -56,6 +58,7 @@ export function createAccountWorker({compose = createAccountApp,
       } catch { return response; }
     },
     async scheduled(event, env, ctx) {
+      if (event?.cron === ESTIMATES_CRON) return estimate(env);
       if (env.FRIENDS_SCHEDULE_ENABLED !== 'true') return {status:'disabled'};
       const service = await getFriends(env);
       if (!service?.ready) return {status:'disabled'};

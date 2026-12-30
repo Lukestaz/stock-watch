@@ -90,7 +90,7 @@ The owner accepted this on 2026-12-29: build labelled estimates for the first gr
 
 ## In the app
 
-`scripts/simplicity-nowcast.mjs` repeats this method. Tests hold it to the Python result, including days before the US close.
+`worker/src/simplicity-nowcast.mjs` repeats this method. Tests hold it to the Python result, including days before the US close.
 
 - It estimates at most four unpublished fund days, the range tested here, and never past today in New Zealand. Fund days are weekdays except NZ national public holidays, which matches every weekday gap in the official prices from 2024-12-30 to 2026-12-23.
 - At most two weekdays of US prices may be missing.
@@ -103,7 +103,7 @@ The owner accepted this on 2026-12-29: build labelled estimates for the first gr
 
 ## Storage and tracking
 
-- `.github/workflows/simplicity-estimates.yml` runs `scripts/simplicity-estimates.mjs` every two hours on GitHub. The calculation is too heavy for the Worker CPU limit on the free plan. It needs a schedule on `main` and the table from migration `0011_simplicity_estimates.sql`.
+- `.github/workflows/simplicity-estimates.yml` is the backup, and runs `scripts/simplicity-estimates.mjs` twice a day on GitHub. The main job is `worker/src/simplicity-estimates-run.mjs`, on a Cloudflare timer every two hours. See [simplicity-status.md](../simplicity-status.md) for whether it is deployed. Both use the same code and the table from migration `0011_simplicity_estimates.sql`.
 - Each estimate goes in `simplicity_estimates`, apart from official prices, with the official price it started from, the last market day used, the method version and the time made. Triggers block edits and deletions. The same inputs never store a second row.
 - `/api/v1/estimates` is read only. It returns estimates for days with no official price yet, and scores past ones when the official price arrives. The latest estimate for a day counts. After-close and before-close estimates are scored separately, each against no change.
 - An estimate always starts from an earlier official price, so it never used the one it is scored on. The app can hold an official price up to about two hours after it is published, so a few estimates may be stored after publication but before the app has seen it.

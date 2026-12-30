@@ -21,13 +21,13 @@ jobs:
         working-directory: tests/dashboard
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install pinned test runner
@@ -42,7 +42,7 @@ jobs:
         run: npm test -- --reporter=list,html,json
       - name: Upload machine-readable results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-machine-results
           path: tests/dashboard/results.json
@@ -50,7 +50,7 @@ jobs:
           if-no-files-found: warn
       - name: Upload synthetic-data test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-regression-report
           path: |
@@ -72,17 +72,17 @@ jobs:
       group: dashboard-results-publisher
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Download this run's JSON only
         id: download
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-machine-results
           path: ${{ runner.temp }}/dashboard-machine-results
@@ -93,7 +93,7 @@ jobs:
           SUMMARY_FILE: ${{ runner.temp }}/dashboard-summary.json
         run: node tests/dashboard/summarize-results.mjs
       - name: Save summary on results-only branch
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SUMMARY_FILE: ${{ runner.temp }}/dashboard-summary.json
         with:
