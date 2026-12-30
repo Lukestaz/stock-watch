@@ -1,8 +1,10 @@
 # Friends email alerts: current status
 
-## Current state, 2026-12-28 NZDT
+## Current state, 2026-12-30 NZDT
 
-Live build, read from `/api/health` on 2026-12-29: `70feaa4` (PR #47), front end only. Alerts stayed on. Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52294867377. The price Worker is on `655da69` (PR #44), which refetches daily closes soon after the US close. Previous app builds: `06e33d3` (PR #43): https://github.com/Lukestaz/stock-watch/actions/runs/52291027800, `aec3439` (PR #40): https://github.com/Lukestaz/stock-watch/actions/runs/52289018126, and `7778024` (PR #38), which added target editing while alerts are on: https://github.com/Lukestaz/stock-watch/actions/runs/52108532054. Before it, `325e861` (PR #36) and `2af2e8b` (PR #32), deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
+Live build: `db7d52e` (PRs #54 and #55), alerts on, with the Friday fix below. Deploy record: [simplicity-status.md](simplicity-status.md).
+
+Earlier build, read from `/api/health` on 2026-12-29: `70feaa4` (PR #47), front end only. Alerts stayed on. Deploy run: https://github.com/Lukestaz/stock-watch/actions/runs/52294867377. The price Worker is on `655da69` (PR #44), which refetches daily closes soon after the US close. Previous app builds: `06e33d3` (PR #43): https://github.com/Lukestaz/stock-watch/actions/runs/52291027800, `aec3439` (PR #40): https://github.com/Lukestaz/stock-watch/actions/runs/52289018126, and `7778024` (PR #38), which added target editing while alerts are on: https://github.com/Lukestaz/stock-watch/actions/runs/52108532054. Before it, `325e861` (PR #36) and `2af2e8b` (PR #32), deployed about 00:54 NZDT with owner approval: https://github.com/Lukestaz/stock-watch/actions/runs/52104539550. `c8e4129` first turned alerts on at 00:33 NZDT: https://github.com/Lukestaz/stock-watch/actions/runs/52102164847.
 
 **Alerts could not be used in `c8e4129` or `2af2e8b`.** The flags were on and `/api/health` reported ready, but every alert settings request returned HTTP 500. The code used `redirect:'error'`, which Node accepts and the Workers runtime rejects. The scheduled price check used the same option and would have failed too. The post-deploy check only asserted that the routes were not 503, so a 500 passed.
 
@@ -25,7 +27,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 1. **Watchlist failed to load with an active alert.** Fixed in PR #29. The list stayed read-only while alerts were on until the change described below. PR #28 now pins a release that has the fix.
 2. **429 bursts.** The app called the price Worker without a client address, so all visitors shared one 30 per minute limit. The app now forwards `CF-Connecting-IP` over the existing service binding. The shared upstream limit still applies. Not yet observed in production.
 3. **The legacy GitHub monitor misses alerts.** It is scheduled every 15 minutes on weekdays, but GitHub started it once or twice on most December days. It alerts only on bars up to 60 minutes old and still advances past older ones. Evidence: LUNR (target $10) had a daily low of $9.85 on 2026-12-24. `state/monitor.json` shows the target alert armed before and after that day, and no target event. PR #30 now sends missed target hits for up to 24 hours, labelled as late. Longer gaps can still miss hits.
-4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Fixed in the next release: a send with an unknown outcome is recorded and not repeated.
+4. **Possible duplicate legacy alerts.** `scripts/monitor.py` retries every failed send up to three times, including sends whose outcome is unknown. The account dispatcher does not. Fixed in PR #55: a send with an unknown outcome is recorded and not repeated.
 5. **D1 limits.** Cloudflare now lists 1,000 D1 queries per Free invocation, not 50 (https://developers.cloudflare.com/d1/platform/limits/). From reading the code, 20 symbols with a full backlog could need close to 900 batches. The 10 ms Free cron CPU limit (https://developers.cloudflare.com/workers/platform/limits/) is still unmeasured and is the larger risk.
 
 ### UI and usability changes, 2026-12-28 (front end only, live in `2af2e8b`)
@@ -40,7 +42,7 @@ Not yet observed: a scheduled run, its CPU use, or a real email. The first sched
 
 Account alerts are checked by the app's Cloudflare timer every 15 minutes from 13:00 to 21:59 UTC, meant for weekdays.
 
-**Friday was missed in every release up to `4741881`.** The timer was `*/15 13-21 * * 1-5`. [Cloudflare counts Sunday as 1](https://developers.cloudflare.com/workers/configuration/cron-triggers/), so it runs Sunday to Thursday and skips Friday's US session. The next release uses `mon-fri`. The GitHub monitor's `1-5` is correct, because GitHub counts Monday as 1.
+**Friday was missed in every release up to `4741881`.** The timer was `*/15 13-21 * * 1-5`. [Cloudflare counts Sunday as 1](https://developers.cloudflare.com/workers/configuration/cron-triggers/), so it runs Sunday to Thursday and skips Friday's US session. `db7d52e` uses `mon-fri`. The GitHub monitor's `1-5` is correct, because GitHub counts Monday as 1.
 
 The older GitHub monitor has the same 15 minute setting for its own fixed list, but GitHub started it only once or twice on most days in December.
 
@@ -57,7 +59,7 @@ The older GitHub monitor has the same 15 minute setting for its own fixed list, 
 
 1. Check the first scheduled runs for CPU limit errors.
 2. Confirm one verification email and one price alert arrive on the owner's account.
-3. After the next release, confirm an alert check runs during a Friday US session.
+3. Confirm an alert check runs during a Friday US session.
 
 The workflows now use action versions built for Node 24.
 

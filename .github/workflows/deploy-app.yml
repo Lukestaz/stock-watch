@@ -219,7 +219,7 @@ jobs:
           assert.equal((await estimates.json()).notice?.official,false,'Fund estimates route missing notice');
           const lastRun=await get('/api/v1/estimates/last-run');
           assert.equal(lastRun.status,200,'Estimates job unavailable, HTTP '+lastRun.status);
-          const last=(await lastRun.json()).lastRun;
+          const ran=(await lastRun.json()).lastRun;
           const pub=await fetch(process.env.APP_URL+'/api/public/v1/fund?series=simplicity:kiwisaver:high-growth',{headers:{Origin:'https://example.invalid'},redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.notEqual(pub.status,404,'Public fund route unavailable');
           assert.ok([200,503].includes(pub.status),'Unexpected public fund route status '+pub.status);
@@ -237,5 +237,5 @@ jobs:
           }
           const bulkPreflight=await fetch(process.env.APP_URL+'/api/public/v1/funds',{method:'OPTIONS',redirect:'error',signal:AbortSignal.timeout(20000)});
           assert.equal(bulkPreflight.status,204,'Public bulk fund route preflight must return 204');
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app crons */15 13-21 * * mon-fri (alerts) and 40 1-23/2 * * * (fund estimates), UTC, registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204; fund estimates route returned HTTP '+estimates.status+'; last estimates run '+(last?last.at+' '+last.status:'none yet')+'. Missing alert secrets, if any, were copied from repository secrets before deployment. No migrations or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Deployed and verified '+process.env.RELEASE_SHA+' to stock-watch-app. Existing migrated D1 retained. Friends email alerts, enrolment and schedule flags true; app crons */15 13-21 * * mon-fri (alerts) and 40 1-23/2 * * * (fund estimates), UTC, registered; health reports verification, enrolment and schedule ready. SIMPLICITY_READ_ONLY true; fund route returned HTTP '+fund.status+'; NZ Cash fund route returned HTTP '+cash.status+'; public fund route returned HTTP '+pub.status+' with CORS and preflight 204; public bulk fund route returned HTTP '+bulk.status+' with CORS and preflight 204; fund estimates route returned HTTP '+estimates.status+'; last estimates run '+(ran?ran.at+' '+ran.status:'none yet')+'. Missing alert secrets, if any, were copied from repository secrets before deployment. No migrations or email sends by this workflow. Whether real emails are delivered is not verified by this workflow.\n');
           JS
