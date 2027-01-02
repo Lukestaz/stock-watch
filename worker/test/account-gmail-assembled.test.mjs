@@ -74,3 +74,11 @@ test('service retention preserves current challenges and removes aged state',asy
  const f=await fixture(t);await f.service.fetch(req({address:'old@example.invalid'}));f.setTime(1200000);await f.service.fetch(req({address:'current@example.invalid'},'u2'));
  assert.equal(await f.service.cleanup(),true);assert.deepEqual(await query(f.db,'SELECT user_id FROM alert_email_challenges'),[{user_id:'u2'}]);assert.deepEqual(await query(f.db,'SELECT user_id FROM verification_mail_reservations'),[{user_id:'u2'}]);
 });
+
+test('cleanup removes expired sign-in rows and keeps live ones',async t=>{
+ const f=await fixture(t);
+ for(const [c,expires] of [['c',999999],['d',1000600]])await query(f.db,'INSERT INTO login_challenges(challenge_hash,created_at,expires_at) VALUES (?,999000,?)',[c.repeat(64),expires]);
+ await query(f.db,"INSERT INTO sessions(token_hash,user_id,created_at,last_seen_at,expires_at) VALUES (?,'u1',900000,900000,999999)",['e'.repeat(64)]);
+ assert.equal(await f.service.cleanup(),true);
+ assert.deepEqual(await query(f.db,'SELECT challenge_hash FROM login_challenges'),[{challenge_hash:'d'.repeat(64)}]);assert.equal((await query(f.db,'SELECT count(*) AS n FROM sessions'))[0].n,2);
+});

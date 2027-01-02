@@ -114,3 +114,22 @@ test('a changed consent revision supersedes pending delivery eligibility',async 
  const {db,store}=await fixture(t);await store.setEmailConsent(consent());await store.evaluate(observation());await query(db,"UPDATE account_alert_monitors SET consent_revision=consent_revision+1 WHERE user_id='u1'");
  assert.equal(await store.invalidatePending(1001300),1);assert.equal((await query(db,'SELECT status FROM account_alert_deliveries'))[0].status,'superseded');
 });
+
+// D1's free plan allows 100,000 row writes a day. Saving every one-minute bar used about a tenth of it for ten stocks.
+test('a run of bars saves each monitor once and keeps every alert and rearm inside it',async t=>{
+ const {db,store}=await fixture(t);await store.setEmailConsent(consent());await store.setEmailConsent(consent('u2'));
+ await query(db,'CREATE TABLE monitor_writes(user_id TEXT)');await query(db,'CREATE TRIGGER count_writes AFTER UPDATE ON account_alert_monitors BEGIN INSERT INTO monitor_writes VALUES (NEW.user_id); END');
+ const at=n=>1000000+60*n,now=at(40),run=bars=>store.evaluateBars({symbol:'ABC',now,bars});
+ const quiet=Array.from({length:10},(_,i)=>({low:20,close:20,observedAt:at(i+1)}));
+ assert.deepEqual(await run(quiet),{processed:2,eventsCreated:0,deliveriesCreated:0});assert.equal((await query(db,'SELECT count(*) AS n FROM monitor_writes'))[0].n,2);
+ // Out of order on purpose: near, target, no repeat, rearm on a high close, then target again.
+ const busy=[{low:9,close:10.3,observedAt:at(14)},{low:10.4,close:10.4,observedAt:at(11)},{low:9,close:9,observedAt:at(12)},{low:9.1,close:9.1,observedAt:at(13)},{low:9.2,close:9.2,observedAt:at(15)}];
+ assert.deepEqual(await run(busy),{processed:2,eventsCreated:3,deliveriesCreated:3});
+ assert.deepEqual(await query(db,'SELECT user_id,kind,observed_at AS at FROM account_alert_events ORDER BY observed_at'),[{user_id:'u1',kind:'near',at:at(11)},{user_id:'u1',kind:'target',at:at(12)},{user_id:'u1',kind:'target',at:at(14)}]);
+ assert.equal((await query(db,'SELECT count(*) AS n FROM monitor_writes'))[0].n,4);assert.deepEqual(await run([...quiet,...busy]),{processed:0,eventsCreated:0,deliveriesCreated:0});
+});
+test('a consent change between the read and the save wins',async t=>{
+ const {db,store}=await fixture(t);await store.setEmailConsent(consent());let changed=false;
+ const racing=createD1AccountAlertStore({prepare:db.prepare,batch:async s=>{const r=await db.batch(s);if(!changed){changed=true;await store.setEmailConsent(consent('u1',false,1,1000030));}return r;}},{evaluationEnabled:true});
+ assert.deepEqual(await racing.evaluate(observation()),{processed:0,eventsCreated:0,deliveriesCreated:0});assert.deepEqual(await query(db,'SELECT user_id FROM account_alert_events'),[]);
+});

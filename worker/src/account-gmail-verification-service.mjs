@@ -17,7 +17,7 @@ export function createGmailVerificationService({enabled=false,enrollmentEnabled=
    const nextConsent=createAccountAlertConsentApi({enabled:true,enrollmentEnabled:enrollmentEnabled===true,allowedOrigin:settings.allowedOrigin,
     authenticate:request=>identity.authenticate(request),admit:controls.admit,limit:controls.limit,store,clock});
    const nextHandler=createBudgetedAlertDestinationApi({...settings,enabled:true,db,clock,limits,from:username,send:message=>transport.send(message),admit:controls.admit,limit:controls.limit});
-   handler=nextHandler;consent=nextConsent;cleanup=controls.cleanup;
+   handler=nextHandler;consent=nextConsent;cleanup=async()=>await controls.cleanup()&&await identity.cleanup();
   }catch{}
  }
  return {

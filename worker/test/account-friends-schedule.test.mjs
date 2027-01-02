@@ -25,12 +25,12 @@ test('provider failures, pagination and oversized responses fail closed',async()
 });
 function scheduleFixture(options={}){
  const calls=[];const rows=options.rows||[{symbol:'ABC',after:1000000}];
- const config={enabled:true,db:{prepare:sql=>({bind:(...args)=>({sql,args})}),batch:async statements=>{calls.push('query');assert.ok(statements[0].sql.includes('GROUP BY e.symbol'));return [{success:true,results:rows}];}},source:{configured:true,bars:async value=>{calls.push(['source',value]);return [{symbol:'ABC',low:9,close:9,observedAt:1000120},{symbol:'ABC',low:9,close:9,observedAt:1000060}];}},producer:{evaluate:async value=>{calls.push(['evaluate',value]);return {eventsCreated:1};}},dispatcher:{run:async()=>{calls.push('dispatch');return {accepted:2};}},cleanup:async()=>calls.push('cleanup'),clock:()=>1001260,...options};
+ const config={enabled:true,db:{prepare:sql=>({bind:(...args)=>({sql,args})}),batch:async statements=>{calls.push('query');assert.ok(statements[0].sql.includes('GROUP BY e.symbol'));return [{success:true,results:rows}];}},source:{configured:true,bars:async value=>{calls.push(['source',value]);return [{symbol:'ABC',low:9,close:9,observedAt:1000120},{symbol:'ABC',low:9,close:9,observedAt:1000060}];}},producer:{evaluateBars:async value=>{calls.push(['evaluate',value]);return {eventsCreated:2};}},dispatcher:{run:async()=>{calls.push('dispatch');return {accepted:2};}},cleanup:async()=>calls.push('cleanup'),clock:()=>1001260,...options};
  return {calls,job:createFriendsSchedule(config)};
 }
 test('disabled schedule performs no work',async()=>{const f=scheduleFixture({enabled:false});assert.equal((await f.job.run()).status,'disabled');assert.equal(f.calls.length,0);});
-test('schedule fetches once per symbol, evaluates chronologically and dispatches',async()=>{
- const f=scheduleFixture(),r=await f.job.run();assert.equal(r.status,'ok');assert.equal(r.eventsCreated,2);assert.equal(r.accepted,2);assert.equal(f.calls.filter(c=>Array.isArray(c)&&c[0]==='source').length,1);assert.deepEqual(f.calls.filter(c=>Array.isArray(c)&&c[0]==='evaluate').map(c=>c[1].observedAt),[1000060,1000120]);assert.deepEqual(f.calls.slice(-2),['dispatch','cleanup']);
+test('schedule fetches and evaluates once per symbol, then dispatches',async()=>{
+ const f=scheduleFixture(),r=await f.job.run();assert.equal(r.status,'ok');assert.equal(r.eventsCreated,2);assert.equal(r.accepted,2);assert.equal(f.calls.filter(c=>Array.isArray(c)&&c[0]==='source').length,1);const evaluated=f.calls.filter(c=>Array.isArray(c)&&c[0]==='evaluate');assert.equal(evaluated.length,1);assert.equal(evaluated[0][1].bars.length,2);assert.equal(r.observations,2);assert.deepEqual(f.calls.slice(-2),['dispatch','cleanup']);
 });
 test('market failures produce no new events while prior eligible deliveries may dispatch',async()=>{const f=scheduleFixture({source:{configured:true,bars:async()=>{throw Error('private');}}}),r=await f.job.run();assert.equal(r.status,'partial');assert.equal(r.eventsCreated,0);assert.ok(!f.calls.some(c=>Array.isArray(c)&&c[0]==='evaluate'));assert.equal(r.accepted,2);});
 test('symbol cap runs retention without partial evaluation or dispatch',async()=>{const f=scheduleFixture({maxSymbols:1,rows:[{symbol:'ABC',after:1},{symbol:'DEF',after:1}]}),r=await f.job.run();assert.equal(r.status,'capacity');assert.deepEqual(f.calls,['query','cleanup']);});
@@ -62,7 +62,7 @@ test('real SQL groups two subscribed accounts into one price fetch and excludes 
   await query("INSERT INTO alert_destinations(user_id,channel,address,provider,verified_at,enabled) VALUES (?,'email',?,'shared-smtp',999000,1)",[user,user+'@example.invalid']);
   await query("INSERT INTO account_alert_monitors(user_id,symbol,target_revision,consent_revision,enabled_at,last_observed_at) VALUES (?,'ABC',1,1,1000000,1000000)",[user]);
  }
- const fetched=[];const job=createFriendsSchedule({enabled:true,db,source:{configured:true,bars:async value=>{fetched.push(value);return [];}},producer:{evaluate:async()=>{throw Error('Unexpected observation');}},dispatcher:{run:async()=>({accepted:0})},cleanup:async()=>true,clock:()=>1001260});
+ const fetched=[];const job=createFriendsSchedule({enabled:true,db,source:{configured:true,bars:async value=>{fetched.push(value);return [];}},producer:{evaluateBars:async()=>{throw Error('Unexpected observation');}},dispatcher:{run:async()=>({accepted:0})},cleanup:async()=>true,clock:()=>1001260});
  assert.equal((await job.run()).symbols,1);assert.equal(fetched.length,1);assert.equal(fetched[0].symbol,'ABC');
  await query("UPDATE watchlist_entries SET email_enabled=0,alerts_enabled=0 WHERE user_id='u1'");await query("UPDATE watchlist_entries SET target_revision=2 WHERE user_id='u2'");assert.equal((await job.run()).symbols,0);assert.equal(fetched.length,1);
 });

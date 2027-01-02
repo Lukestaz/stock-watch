@@ -75,6 +75,12 @@ export function createIdentityService({db,clientId,loadGoogleKeys,clock=()=>Math
    const raw=readSessionCookie(request);
    if(raw)await batch([stmt('DELETE FROM sessions WHERE token_hash=?',[await tokenHash(raw)])]);
    return {setCookie:cookie(SESSION_COOKIE,'',0)};
+  },
+  // Expired rows can no longer sign anyone in. The cap keeps a backlog from using up the daily write limit.
+  async cleanup(limit=500){
+   const now=clock();
+   await batch(['login_challenges','sessions'].map(table=>stmt(`DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE expires_at<=? LIMIT ?)`,[now,limit])));
+   return true;
   }
  };
 }

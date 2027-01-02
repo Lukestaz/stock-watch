@@ -29,7 +29,7 @@ export function createAlpacaObservationSource({enabled=false,key,secret,fetcher=
  }};
 }
 export function createFriendsSchedule({enabled=false,db,source,producer,dispatcher,cleanup,clock=()=>Math.floor(Date.now()/1000),maxSymbols=20}={}){
- const ready=enabled===true&&typeof db?.prepare==='function'&&typeof db?.batch==='function'&&source?.configured===true&&typeof source.bars==='function'&&typeof producer?.evaluate==='function'&&typeof dispatcher?.run==='function'&&typeof cleanup==='function'&&typeof clock==='function'&&Number.isInteger(maxSymbols)&&maxSymbols>0&&maxSymbols<=100;
+ const ready=enabled===true&&typeof db?.prepare==='function'&&typeof db?.batch==='function'&&source?.configured===true&&typeof source.bars==='function'&&typeof producer?.evaluateBars==='function'&&typeof dispatcher?.run==='function'&&typeof cleanup==='function'&&typeof clock==='function'&&Number.isInteger(maxSymbols)&&maxSymbols>0&&maxSymbols<=100;
  return {async run(){
   const result={status:'disabled',symbols:0,observations:0,eventsCreated:0,accepted:0,deferred:0,failed:0,uncertain:0,errors:0};if(!ready)return result;
   try{
@@ -46,9 +46,8 @@ export function createFriendsSchedule({enabled=false,db,source,producer,dispatch
     result.symbols++;
     try{
      const bars=await source.bars({symbol:row.symbol,after:row.after,now});if(!Array.isArray(bars)||bars.length>1000)throw Error();
-     for(const bar of [...bars].sort((a,b)=>a.observedAt-b.observedAt)){
-      const out=await producer.evaluate({...bar,symbol:row.symbol,now});result.observations++;result.eventsCreated+=out.eventsCreated;
-     }
+     if(!bars.length)continue;
+     const out=await producer.evaluateBars({symbol:row.symbol,bars,now});result.observations+=bars.length;result.eventsCreated+=out.eventsCreated;
     }catch{result.errors++;}
    }
    const sent=await dispatcher.run({limit:10});result.accepted=sent.accepted;result.deferred=sent.deferred||0;result.failed=sent.failed||0;result.uncertain=sent.uncertain||0;if(result.failed||result.uncertain)result.errors++;

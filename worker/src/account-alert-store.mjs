@@ -70,36 +70,53 @@ export function createD1AccountAlertStore(db,{enrollmentEnabled=false,evaluation
    if(evaluationEnabled!==true)return 0;if(!timestamp(now))throw Error('Invalid evaluation time');
    return (await batch([invalidate(now)]))[0].results.length;
   },
-  async evaluate({symbol:stock,low,close,observedAt,now}={}){
+  evaluate({symbol,low,close,observedAt,now}={}){return this.evaluateBars({symbol,bars:[{low,close,observedAt}],now});},
+  // Replays a run's one-minute bars in memory, oldest first, then saves each monitor once.
+  // Writing per bar used about 10,000 of D1's 100,000 free daily row writes for ten stocks.
+  async evaluateBars({symbol:stock,bars,now}={}){
    const zero={processed:0,eventsCreated:0,deliveriesCreated:0};if(evaluationEnabled!==true)return zero;
-   if(!symbol(stock)||typeof low!=='number'||typeof close!=='number'||!Number.isFinite(low)||!Number.isFinite(close)||low<=0||close<=0||low>close||close>1e9||!timestamp(observedAt)||!timestamp(now))throw Error('Invalid market observation');
-   const age=now-observedAt;if(age<900||age>3600)return zero;
-   const token=crypto.randomUUID();
+   if(!symbol(stock)||!timestamp(now)||!Array.isArray(bars)||bars.length>1000||bars.some(({low,close,observedAt})=>typeof low!=='number'||typeof close!=='number'||!Number.isFinite(low)||!Number.isFinite(close)||low<=0||close<=0||low>close||close>1e9||!timestamp(observedAt)))throw Error('Invalid market observation');
+   const eligible=bars.filter(b=>now-b.observedAt>=900&&now-b.observedAt<=3600).sort((a,b)=>a.observedAt-b.observedAt);
+   if(!eligible.length)return zero;
+   const monitors=(await batch([stmt(`SELECT m.user_id,m.target_revision,m.consent_revision,m.enabled_at,m.last_observed_at,m.armed_near,m.armed_target,e.target_usd
+    FROM watchlist_entries e JOIN account_alert_monitors m ON m.user_id=e.user_id AND m.symbol=e.symbol AND m.target_revision=e.target_revision
+    JOIN alert_destinations d ON d.user_id=e.user_id AND d.channel='email'
+    WHERE e.symbol=? AND e.alerts_enabled=1 AND e.email_enabled=1 AND d.enabled=1 AND d.verified_at IS NOT NULL`,[stock])]))[0].results;
+   const states=[],events=[];
+   for(const m of monitors){
+    const target=m.target_usd;let near=m.armed_near,hit=m.armed_target,seen=m.last_observed_at;
+    for(const {low,close,observedAt} of eligible){
+     if(observedAt<=seen||observedAt<=m.enabled_at)continue;
+     seen=observedAt;if(close>target*1.07)near=1;if(close>target*1.02)hit=1;
+     const kind=low<=target?(hit?'target':null):low<=target*1.05&&near?'near':null;
+     if(kind){events.push({user:m.user_id,kind,at:observedAt,low});near=0;if(kind==='target')hit=0;}
+    }
+    if(seen>m.last_observed_at)states.push({user:m.user_id,target:m.target_revision,consent:m.consent_revision,was:m.last_observed_at,seen,near,hit});
+   }
+   if(!states.length)return zero;
+   // The save applies only if nothing changed since the read: another run, a new target or a new consent wins.
+   const token=crypto.randomUUID(),found=JSON.stringify(events);
    const r=await batch([
     invalidate(now),
-    stmt(`UPDATE account_alert_monitors AS m SET last_observed_at=?,evaluation_token=?,
-     armed_near=CASE WHEN ?>e.target_usd*1.07 THEN 1 ELSE m.armed_near END,
-     armed_target=CASE WHEN ?>e.target_usd*1.02 THEN 1 ELSE m.armed_target END
-     FROM watchlist_entries e,alert_destinations d WHERE m.user_id=e.user_id AND m.symbol=e.symbol
-      AND d.user_id=e.user_id AND d.channel='email' AND e.symbol=? AND e.alerts_enabled=1 AND e.email_enabled=1
-      AND d.enabled=1 AND d.verified_at IS NOT NULL AND m.target_revision=e.target_revision
-      AND ?>m.last_observed_at AND ?>m.enabled_at RETURNING user_id`,[observedAt,token,close,close,stock,observedAt,observedAt]),
-    stmt(`INSERT OR IGNORE INTO account_alert_events(user_id,symbol,target_revision,kind,observed_at,target_usd,low_usd,created_at)
-     SELECT m.user_id,m.symbol,m.target_revision,CASE WHEN ?<=e.target_usd THEN 'target' ELSE 'near' END,?,e.target_usd,?,?
-     FROM account_alert_monitors m JOIN watchlist_entries e ON e.user_id=m.user_id AND e.symbol=m.symbol
-     WHERE m.evaluation_token=? AND ?<=e.target_usd*1.05
-      AND ((?<=e.target_usd AND m.armed_target=1) OR (?>e.target_usd AND m.armed_near=1)) RETURNING user_id`,[low,observedAt,low,now,token,low,low,low]),
-    stmt(`INSERT OR IGNORE INTO account_alert_deliveries(user_id,symbol,target_revision,kind,observed_at,channel,destination_revision,consent_revision,updated_at)
-     SELECT v.user_id,v.symbol,v.target_revision,v.kind,v.observed_at,'email',d.revision,m.consent_revision,?
-     FROM account_alert_events v JOIN account_alert_monitors m ON m.user_id=v.user_id AND m.symbol=v.symbol AND m.target_revision=v.target_revision
-      JOIN alert_destinations d ON d.user_id=v.user_id AND d.channel='email'
-     WHERE m.evaluation_token=? AND v.observed_at=? RETURNING user_id`,[now,token,observedAt]),
-    stmt(`UPDATE account_alert_monitors AS m SET
-     armed_near=CASE WHEN EXISTS (SELECT 1 FROM account_alert_events v WHERE v.user_id=m.user_id AND v.symbol=m.symbol AND v.target_revision=m.target_revision AND v.observed_at=?) THEN 0 ELSE armed_near END,
-     armed_target=CASE WHEN EXISTS (SELECT 1 FROM account_alert_events v WHERE v.user_id=m.user_id AND v.symbol=m.symbol AND v.target_revision=m.target_revision AND v.observed_at=? AND v.kind='target') THEN 0 ELSE armed_target END,
-     evaluation_token=NULL WHERE evaluation_token=?`,[observedAt,observedAt,token])
+    stmt(`UPDATE account_alert_monitors AS m SET last_observed_at=json_extract(j.value,'$.seen'),evaluation_token=?,
+     armed_near=json_extract(j.value,'$.near'),armed_target=json_extract(j.value,'$.hit')
+     FROM json_each(?) j,watchlist_entries e,alert_destinations d WHERE m.user_id=json_extract(j.value,'$.user') AND m.symbol=?
+      AND m.target_revision=json_extract(j.value,'$.target') AND m.consent_revision=json_extract(j.value,'$.consent') AND m.last_observed_at=json_extract(j.value,'$.was')
+      AND e.user_id=m.user_id AND e.symbol=m.symbol AND e.target_revision=m.target_revision AND e.alerts_enabled=1 AND e.email_enabled=1
+      AND d.user_id=m.user_id AND d.channel='email' AND d.enabled=1 AND d.verified_at IS NOT NULL RETURNING user_id`,[token,JSON.stringify(states),stock]),
+    ...(events.length?[
+     stmt(`INSERT OR IGNORE INTO account_alert_events(user_id,symbol,target_revision,kind,observed_at,target_usd,low_usd,created_at)
+      SELECT m.user_id,m.symbol,m.target_revision,json_extract(j.value,'$.kind'),json_extract(j.value,'$.at'),e.target_usd,json_extract(j.value,'$.low'),?
+      FROM json_each(?) j JOIN account_alert_monitors m ON m.user_id=json_extract(j.value,'$.user') AND m.symbol=? AND m.evaluation_token=?
+       JOIN watchlist_entries e ON e.user_id=m.user_id AND e.symbol=m.symbol WHERE true RETURNING user_id`,[now,found,stock,token]),
+     stmt(`INSERT OR IGNORE INTO account_alert_deliveries(user_id,symbol,target_revision,kind,observed_at,channel,destination_revision,consent_revision,updated_at)
+      SELECT v.user_id,v.symbol,v.target_revision,v.kind,v.observed_at,'email',d.revision,m.consent_revision,?
+      FROM json_each(?) j JOIN account_alert_monitors m ON m.user_id=json_extract(j.value,'$.user') AND m.symbol=? AND m.evaluation_token=?
+       JOIN account_alert_events v ON v.user_id=m.user_id AND v.symbol=m.symbol AND v.target_revision=m.target_revision AND v.kind=json_extract(j.value,'$.kind') AND v.observed_at=json_extract(j.value,'$.at')
+       JOIN alert_destinations d ON d.user_id=v.user_id AND d.channel='email' WHERE true RETURNING user_id`,[now,found,stock,token])
+    ]:[])
    ]);
-   return {processed:r[1].results.length,eventsCreated:r[2].results.length,deliveriesCreated:r[3].results.length};
+   return {processed:r[1].results.length,eventsCreated:r[2]?.results.length??0,deliveriesCreated:r[3]?.results.length??0};
   }
  };
 }

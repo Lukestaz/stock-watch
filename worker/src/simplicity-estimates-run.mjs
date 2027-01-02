@@ -3,6 +3,7 @@
 import { ESTIMATED } from './simplicity-estimates.mjs';
 import { METHOD, estimatePrices, loadMarket } from './simplicity-nowcast.mjs';
 import { createSimplicityRoute } from './simplicity-route.mjs';
+import { alertRecord } from './account-alert-health.mjs';
 
 // 21:40 UTC is just after US closing prices refresh. 11:40 and 13:40 pick up a new NZ day.
 export const ESTIMATES_CRON = '40 1-23/2 * * *';
@@ -38,13 +39,15 @@ export async function makeEstimates({ market: request, fund: readFund, now }) {
 }
 
 // A Durable Object, because the sums take about a second and Cloudflare's free plan allows a timer only 10 ms.
-// It keeps the outcome of the last run and nothing else. Never remove or rename this class without a Cloudflare
+// It keeps the outcome of the last run and nothing else. A second object of the same class, named 'alerts', keeps the
+// outcome of the last alert check (account-alert-health.mjs). Never remove or rename this class without a Cloudflare
 // migration: a deployed version that lacks it is refused.
 export class EstimatesRunner {
   constructor(state, env, { fund = createSimplicityRoute(), fetcher = (url, init) => fetch(url, init), clock = () => Date.now(), wait } = {}) {
     Object.assign(this, { state, env, fund, fetcher, clock, wait });
   }
   async fetch(request) {
+    if (new URL(request.url).pathname === '/alerts') return alertRecord(this.state.storage, request);
     if (request.method !== 'POST') return Response.json(await this.state.storage.get('last') ?? null);
     const { env } = this, now = this.clock(), last = { at: new Date(now).toISOString() };
     try {

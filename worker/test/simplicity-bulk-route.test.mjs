@@ -136,3 +136,19 @@ test('runtime routes the bulk path to its own handler', async () => {
   assert.equal(await (await get('/api/public/v1/fund')).text(), 'public');
   assert.equal(await (await get('/api/public/v1/funds')).text(), 'bulk');
 });
+
+// Each full scan read about 22,000 rows, so about 110 calls used up D1's free daily reads.
+test('bulk queries search per series instead of scanning every price', async t => {
+  const f = fixture(t), sql = [];
+  const db = { ...f.env.DB, batch: async statements => { sql.push(...statements); return f.env.DB.batch(statements); } };
+  assert.equal((await f.handler()(request(), { ...f.env, DB: db })).status, 200);
+  for (const statement of sql) for (const { detail } of (await f.env.DB.batch([{ ...statement, sql: 'EXPLAIN QUERY PLAN ' + statement.sql }]))[0].results) assert.doesNotMatch(detail, /^SCAN (o|simplicity_observations)\b/);
+});
+test('repeat bulk calls inside the reuse window share one database read for any days value', async t => {
+  let now = NOW; const f = fixture(t);
+  await f.seed(kiwi, [['2026-09-01', 1.1], ['2026-11-04', 1.3]]); f.counts.batches = 0;
+  const handler = f.handler({ now: () => now, reuseSeconds: 300 });
+  const rows = async query => (await (await handler(request(query), f.env)).json()).series.find(item => item.seriesId === kiwi).rows.length;
+  assert.equal(await rows('?days=7'), 1); assert.equal(await rows('?days=90'), 2); assert.equal(f.counts.batches, 1);
+  now += 300000; assert.equal(await rows(''), 1); assert.equal(f.counts.batches, 2);
+});

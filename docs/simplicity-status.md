@@ -11,6 +11,15 @@
 - Checked on the live page on 2026-12-29: twelve series show an estimate, a line for today and the chart strip. NZ Share, NZ Bond, NZ Cash and Defensive show none. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
 - Open: fund identity and freshness policy, redistribution terms, and whether to refresh the other four feeds on a schedule (they can read `stale` or `missing` in the bulk route until someone requests them).
 
+## Database use, 2027-01-02 NZDT
+
+Written before deployment. Read `build` in `/api/health` for the live version.
+
+- A fund refresh reads the stored history once and sends D1 only the prices that changed or were withdrawn. It used to read the history again after saving.
+- The fund routes reuse a successful answer for up to five minutes in each Worker instance, and never past the data's own one-hour freshness. The bulk route looks up each series by key instead of scanning the whole table.
+- The estimates job does not reuse answers, so its inputs are unchanged.
+- Reasons, and the matching alert changes: [friends-alerts-status.md](friends-alerts-status.md).
+
 ## Estimates made by the app
 
 Deployed 2026-12-30. Its first timed run is due at 11:40 UTC that day and had not been seen when this was written.

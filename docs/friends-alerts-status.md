@@ -1,5 +1,21 @@
 # Friends email alerts: current status
 
+## Database limit fixes, 2027-01-02 NZDT
+
+Written before deployment. Read `build` in `/api/health` for the live version.
+
+Cloudflare's free D1 plan allows [5 million rows read and 100,000 written a day](https://developers.cloudflare.com/d1/platform/pricing/), shared by every app on the account. When the writes ran out on 30 and 31 December UTC, alert checks failed and nobody was told. PR #58 (live in `5994585`) stopped the largest cause, fund prices being rewritten every two hours. This change covers the rest:
+
+- **Alert checks write less.** A check replays its one-minute price bars in memory and saves each watched stock once, instead of up to four writes a bar. In a local comparison on 54,000 random bars, old and new code left identical monitors, events and queued emails, with 336,912 rows written before and 23,712 after. That comparison is not part of the test suite.
+- **Failing checks are reported.** Every check's outcome is stored outside D1, in a second object of the `EstimatesRunner` class. After two failed checks in a row the owner is emailed, at most once every 24 hours. The email goes to the `ALERT_TO_EMAIL` Worker secret, or to `GMAIL_USER` if that is absent. It does not count against the alert mail budget.
+- **`/api/health` shows it.** `friendsAlerts.checksWorking` and `friendsAlerts.lastCheck` appear once a check has been recorded. The top-level `ok` does not depend on them.
+- **Recovery.** A database failure at start-up no longer leaves alerts off until Cloudflare replaces the Worker instance.
+- **Clean-up.** Each check also deletes expired sign-in attempts and sessions, up to 500 of each.
+
+Limits: if Cloudflare does not start the timer at all, no email is sent. There is no overall cap against someone deliberately flooding the public pages.
+
+Not yet observed: a real check on this version, or a real failure email. The first check is due 2027-01-04 13:00 UTC.
+
 ## Current state, 2026-12-30 NZDT
 
 Live build: `db7d52e` (PRs #54 and #55), alerts on, with the Friday fix below. Deploy record: [simplicity-status.md](simplicity-status.md).
