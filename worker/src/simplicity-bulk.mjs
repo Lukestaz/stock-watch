@@ -17,8 +17,28 @@ export function shiftDate(date, days) {
   return new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 }
 
+// Each query looks up one series at a time through the primary key. Filtering or grouping the whole table read
+// about 45,000 rows a call, so about 110 calls used up D1's free daily reads for every app on the account.
+const QUERIES = [
+  'SELECT series_id,fetched_at,checked_at,fresh_until FROM simplicity_fetch_state',
+  `SELECT o.series_id,o.as_of_date,o.price FROM simplicity_fetch_state s CROSS JOIN simplicity_observations o
+    ON o.series_id=s.series_id AND o.as_of_date>=? ORDER BY o.series_id,o.as_of_date`,
+  'SELECT s.series_id,(SELECT MAX(as_of_date) FROM simplicity_observations o WHERE o.series_id=s.series_id) AS latest FROM simplicity_fetch_state s'
+];
+
 // Read-only: one D1 batch, no refresh, no upstream fetch. Statuses describe stored data only.
-export function createSimplicityBulkRoute({ now = () => Date.now() } = {}) {
+// The longest window is read once and kept for reuseSeconds in this Worker instance, whatever days a caller asks for.
+export function createSimplicityBulkRoute({ now = () => Date.now(), reuseSeconds = 0 } = {}) {
+  let kept = null;
+  async function load(db, at) {
+    if (kept && at < kept.until) return kept.data;
+    const from = shiftDate(nzDate(at), -(BULK_MAX_DAYS - 1));
+    const result = await db.batch(QUERIES.map((sql, i) => db.prepare(sql).bind(...(i === 1 ? [from] : []))));
+    if (result.length !== 3 || result.some(item => item.success !== true)) throw Error('Fund store unavailable');
+    const data = { at, rows: result.map(item => item.results) };
+    if (reuseSeconds) kept = { data, until: at + reuseSeconds * 1000 };
+    return data;
+  }
   return async function handle(request, env) {
     if (env.SIMPLICITY_READ_ONLY !== 'true') return reply({ error: 'Not found' }, 404);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...HEADERS, ...OPEN } });
@@ -40,20 +60,16 @@ export function createSimplicityBulkRoute({ now = () => Date.now() } = {}) {
     } catch { return reply({ error: 'Fund rate limiter unavailable' }, 503); }
     if (typeof env.DB?.prepare !== 'function' || typeof env.DB?.batch !== 'function') return reply({ error: 'Fund database unavailable' }, 503);
     const at = now(), seconds = Math.floor(at / 1000), today = nzDate(at), from = shiftDate(today, -(days - 1));
-    let states, windowRows, latest;
+    let states, windowRows, latest, readAt;
     try {
-      const result = await env.DB.batch([
-        env.DB.prepare('SELECT series_id,fetched_at,checked_at,fresh_until FROM simplicity_fetch_state').bind(),
-        env.DB.prepare('SELECT series_id,as_of_date,price FROM simplicity_observations WHERE as_of_date>=? ORDER BY series_id,as_of_date').bind(from),
-        env.DB.prepare('SELECT series_id,MAX(as_of_date) AS latest FROM simplicity_observations GROUP BY series_id').bind()
-      ]);
-      if (result.length !== 3 || result.some(item => item.success !== true)) throw Error('Fund store unavailable');
-      [states, windowRows, latest] = result.map(item => item.results);
+      const data = await load(env.DB, at);
+      [states, windowRows, latest] = data.rows; readAt = data.at;
     } catch { return reply({ error: 'Fund database unavailable', cache: { storage: 'd1', state: 'unavailable' } }, 503); }
     const stateById = new Map(states.map(row => [row.series_id, row]));
     const latestById = new Map(latest.map(row => [row.series_id, row.latest]));
     const rowsById = new Map();
     for (const row of windowRows) {
+      if (row.as_of_date < from) continue;
       if (!rowsById.has(row.series_id)) rowsById.set(row.series_id, []);
       rowsById.get(row.series_id).push({ asOfDate: row.as_of_date, price: row.price });
     }
@@ -67,7 +83,7 @@ export function createSimplicityBulkRoute({ now = () => Date.now() } = {}) {
     });
     return reply({
       schemaVersion: 1, days, window: { from, to: today, timeZone: 'Pacific/Auckland' },
-      generatedAt: new Date(at).toISOString(), cache: { storage: 'd1', refresh: 'none' }, series, notice: NOTICE
+      generatedAt: new Date(readAt).toISOString(), cache: { storage: 'd1', refresh: 'none' }, series, notice: NOTICE
     }, 200, { 'Cache-Control': 'public, max-age=300' });
   };
 }

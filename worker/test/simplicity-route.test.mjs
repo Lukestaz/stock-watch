@@ -106,3 +106,13 @@ test('stale fallback expires after seven days', async t => {
   assert.equal(value.cache.state, 'unavailable');
   assert.equal(value.lastSuccessful, null);
 });
+
+test('a refresh reads the stored history once, and repeat requests reuse the answer until it is due', async t => {
+  const f = fixture(t); let reads = 0;
+  const env = { ...f.env, DB: { ...f.env.DB, batch: async s => { reads += s.filter(({ sql }) => /^SELECT as_of_date,price/.test(sql)).length; return f.env.DB.batch(s); } } };
+  await f.make()(request(), env); f.advance(3600001); reads = 0;
+  const handler = f.make({ reuseSeconds: 300 }), get = async () => (await handler(request(), env)).json();
+  const first = await get(); assert.equal(first.cache.state, 'refreshed'); assert.equal(reads, 1);
+  const again = await get(); assert.equal(again.cache.state, 'cached'); assert.deepEqual(again.history, first.history); assert.equal(reads, 1);
+  f.advance(300000); await get(); assert.equal(reads, 2);
+});

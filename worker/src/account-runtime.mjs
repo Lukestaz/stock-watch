@@ -2,6 +2,7 @@ import {createAccountApp} from './account-composition.mjs';
 import {createSimplicityRoute} from './simplicity-route.mjs';
 import {createSimplicityBulkRoute} from './simplicity-bulk.mjs';
 import {createEstimatesRoute} from './simplicity-estimates.mjs';
+import {readAlertCheck, reportAlertCheck} from './account-alert-health.mjs';
 import {ESTIMATES_CRON, runEstimates, lastEstimatesRun} from './simplicity-estimates-run.mjs';
 export {EstimatesRunner} from './simplicity-estimates-run.mjs';
 
@@ -9,8 +10,9 @@ export {EstimatesRunner} from './simplicity-estimates-run.mjs';
 export function createAccountWorker({compose = createAccountApp,
   friendsLoader = () => import('./account-friends-runtime.mjs'),
   fetcher = (input, init) => globalThis.fetch(input, init), clock,
-  fund = createSimplicityRoute(), publicFund = createSimplicityRoute({open: true}),
-  bulkFund = createSimplicityBulkRoute(), estimates = createEstimatesRoute({lastRun: lastEstimatesRun}), estimate = runEstimates} = {}) {
+  fund = createSimplicityRoute({reuseSeconds: 300}), publicFund = createSimplicityRoute({open: true, reuseSeconds: 300}),
+  bulkFund = createSimplicityBulkRoute({reuseSeconds: 300}), estimates = createEstimatesRoute({lastRun: lastEstimatesRun}), estimate = runEstimates,
+  reportCheck = reportAlertCheck, readCheck = readAlertCheck} = {}) {
   const apps = new WeakMap(), friends = new WeakMap();
   const getFriends = async env => {
     if (env.ACCOUNTS_ENABLED !== 'true' || env.FRIENDS_ALERTS_ENABLED !== 'true') return null;
@@ -18,7 +20,10 @@ export function createAccountWorker({compose = createAccountApp,
       const module = await friendsLoader();
       return module.createFriendsRuntime({env, fetcher, ...(clock ? {clock} : {})});
     }).catch(() => null));
-    return friends.get(env);
+    const service = await friends.get(env);
+    // A database outage at start-up must not leave alerts off for the life of this Worker instance.
+    if (!service?.ready) friends.delete(env);
+    return service;
   };
   return {
     async fetch(request, env, ctx) {
@@ -52,19 +57,24 @@ export function createAccountWorker({compose = createAccountApp,
       const response = await app.fetch(request, env, ctx);
       if (path !== '/api/health' || env.FRIENDS_ALERTS_ENABLED !== 'true' || !response.ok) return response;
       try {
-        const service = await getFriends(env), data = await response.clone().json();
+        const [service, data, lastCheck] = await Promise.all([getFriends(env), response.clone().json(), readCheck(env).catch(() => null)]);
         const headers = new Headers(response.headers); headers.delete('Content-Length'); headers.set('Cache-Control','no-store');
-        return new Response(JSON.stringify({...data, friendsAlerts:{verificationReady:service?.ready===true,enrollmentAvailable:service?.enrollmentEnabled===true,scheduledConfigured:service?.scheduledConfigured===true}}), {status:response.status,headers});
+        return new Response(JSON.stringify({...data, friendsAlerts:{verificationReady:service?.ready===true,enrollmentAvailable:service?.enrollmentEnabled===true,scheduledConfigured:service?.scheduledConfigured===true,...(lastCheck?{checksWorking:lastCheck.status==='ok',lastCheck}:{})}}), {status:response.status,headers});
       } catch { return response; }
     },
     async scheduled(event, env, ctx) {
       if (event?.cron === ESTIMATES_CRON) return estimate(env);
       if (env.FRIENDS_SCHEDULE_ENABLED !== 'true') return {status:'disabled'};
       const service = await getFriends(env);
-      if (!service?.ready) return {status:'disabled'};
-      const work = service.scheduled(); if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work);
-      const result = await work;
-      const summary = {event:'friends-schedule',status:result?.status};
+      const work = (async () => {
+        const result = service?.ready ? await service.scheduled() : {status:'unavailable'};
+        // Reporting must never change the outcome of the check itself.
+        const report = await reportCheck(env, result?.status || 'unavailable', {now: clock ? clock() : Math.floor(Date.now() / 1000)}).catch(() => 'report-failed');
+        return {result, report};
+      })();
+      if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work);
+      const {result, report} = await work;
+      const summary = {event:'friends-schedule',status:result?.status,report};
       for (const key of ['symbols','observations','eventsCreated','accepted','deferred','failed','uncertain','errors']) if (Number.isFinite(result?.[key])) summary[key] = result[key];
       console.log(JSON.stringify(summary));
       return result;

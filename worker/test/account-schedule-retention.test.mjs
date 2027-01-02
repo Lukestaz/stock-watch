@@ -6,7 +6,7 @@ function fixture({enabled=true,mode='ok',retention='ok'}={}){
  const job=createFriendsSchedule({enabled,maxSymbols:1,clock:()=>1001260,
   db:{prepare:sql=>({bind:(...args)=>({sql,args})}),batch:async()=>{calls.push('query');if(mode==='query')throw Error('private');if(mode==='malformed')return [];return [{success:true,results:mode==='capacity'?[{symbol:'ABC',after:1},{symbol:'DEF',after:1}]:[{symbol:'ABC',after:1}]}];}},
   source:{configured:true,bars:async()=>{calls.push('source');if(mode==='source')throw Error('private');return [{symbol:'ABC',low:9,close:9,observedAt:1000060}];}},
-  producer:{evaluate:async()=>{calls.push('evaluate');if(mode==='evaluate')throw Error('private');return {eventsCreated:1};}},
+  producer:{evaluateBars:async()=>{calls.push('evaluate');if(mode==='evaluate')throw Error('private');return {eventsCreated:1};}},
   dispatcher:{run:async()=>{calls.push('dispatch');if(mode==='dispatch')throw Error('private');return {accepted:0};}},
   cleanup:async()=>{calls.push('cleanup');cleanups++;if(retention==='throw')throw Error('private retention detail');return retention!=='false';}
  });

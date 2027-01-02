@@ -17,11 +17,18 @@ const snapshotDefault = async (result, options) => {
 
 // open=true builds the unauthenticated public variant: any origin, GET/OPTIONS only,
 // no cookies or credentials, its own rate-limit key and short public caching on 200 only.
-export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotDefault, now = () => Date.now(), ownerId = () => crypto.randomUUID(), open = false } = {}) {
+export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotDefault, now = () => Date.now(), ownerId = () => crypto.randomUUID(), open = false, reuseSeconds = 0 } = {}) {
+  // Answers kept in this Worker instance, so repeated requests do not reread a fund's whole history from D1.
+  const kept = new Map();
   const reply = (body, status = 200) => json(body, status, open ? OPEN_HEADERS : {});
-  const success = body => open
+  const send = body => open
     ? json({ ...body, notice: PUBLIC_NOTICE }, 200, { ...OPEN_HEADERS, 'Cache-Control': 'public, max-age=300' })
     : json(body);
+  // Never kept past the stored data's own freshness.
+  const success = (body, row, seriesId) => {
+    if (reuseSeconds) kept.set(seriesId, { body: { ...body, cache: { storage: 'd1', state: 'cached' } }, until: Math.min(seconds() + reuseSeconds, row.state.fresh_until) });
+    return send(body);
+  };
   const seconds = () => Math.floor(now() / 1000);
   const todayNZ = () => {
     const parts = new Intl.DateTimeFormat('en-NZ', {
@@ -61,33 +68,38 @@ export function createSimplicityRoute({ load = loadDefault, snapshot = snapshotD
     try {
       if (!(await env.ACCOUNT_LIMIT.limit({ key: (open ? 'public-funds:' : 'funds:') + ip }))?.success) return reply({ error: 'Too many requests' }, 429);
     } catch { return reply({ error: 'Fund rate limiter unavailable' }, 503); }
+    const recent = kept.get(fund.seriesId);
+    if (recent?.until > seconds()) return send(recent.body);
     try {
       const store = createSimplicityStore(env.DB);
       let row = await store.read(fund.seriesId);
       if (row.state?.fresh_until > seconds()) {
         const existing = await value(row, fund.seriesId);
-        if (existing) return success({ ...existing, cache: { storage: 'd1', state: 'cached' } });
+        if (existing) return success({ ...existing, cache: { storage: 'd1', state: 'cached' } }, row, fund.seriesId);
       }
       if (row.state?.retry_at > seconds()) return await unavailable(row, fund.seriesId, 'backoff');
       const owner = ownerId();
       if (!await store.claim(fund.seriesId, owner, seconds())) {
         row = await store.read(fund.seriesId);
         const existing = row.state?.fresh_until > seconds() ? await value(row, fund.seriesId) : null;
-        return existing ? success({ ...existing, cache: { storage: 'd1', state: 'cached' } }) : await unavailable(row, fund.seriesId, 'refresh-in-progress');
+        return existing ? success({ ...existing, cache: { storage: 'd1', state: 'cached' } }, row, fund.seriesId) : await unavailable(row, fund.seriesId, 'refresh-in-progress');
       }
-      let saved;
+      let saved, result;
       try {
-        const result = await load(fund);
+        result = await load(fund);
         const checked = await snapshot(result, { todayNZ: todayNZ() });
         if (checked.freshness === 'future-dated') throw Error('Future-dated feed');
-        saved = await store.save(fund.seriesId, owner, seconds(), result);
+        saved = await store.save(fund.seriesId, owner, seconds(), result, row.history);
       } catch {
         await store.fail(fund.seriesId, owner, seconds());
         return await unavailable(await store.read(fund.seriesId), fund.seriesId, 'refresh-failed');
       }
-      row = await store.read(fund.seriesId);
+      // A successful save makes the stored history equal the download, so only the state row needs reading.
+      row = saved
+        ? { state: await store.readState(fund.seriesId), history: [...result.history].sort((a, b) => a.asOfDate.localeCompare(b.asOfDate)) }
+        : await store.read(fund.seriesId);
       const stored = row.state?.fresh_until > seconds() ? await value(row, fund.seriesId) : null;
-      return stored ? success({ ...stored, cache: { storage: 'd1', state: saved ? 'refreshed' : 'cached' } }) : await unavailable(row, fund.seriesId, 'lease-lost');
+      return stored ? success({ ...stored, cache: { storage: 'd1', state: saved ? 'refreshed' : 'cached' } }, row, fund.seriesId) : await unavailable(row, fund.seriesId, 'lease-lost');
     } catch {
       return reply({ error: 'Fund database unavailable', cache: { storage: 'd1', state: 'unavailable' } }, 503);
     }
