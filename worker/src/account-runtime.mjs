@@ -2,7 +2,7 @@ import {createAccountApp} from './account-composition.mjs';
 import {createSimplicityRoute} from './simplicity-route.mjs';
 import {createSimplicityBulkRoute} from './simplicity-bulk.mjs';
 import {createEstimatesRoute} from './simplicity-estimates.mjs';
-import {readAlertCheck, reportAlertCheck} from './account-alert-health.mjs';
+import {readAlertCheck, reportAlertCheck, watchAlertChecks} from './account-alert-health.mjs';
 import {ESTIMATES_CRON, runEstimates, lastEstimatesRun} from './simplicity-estimates-run.mjs';
 export {EstimatesRunner} from './simplicity-estimates-run.mjs';
 
@@ -12,8 +12,8 @@ export function createAccountWorker({compose = createAccountApp,
   fetcher = (input, init) => globalThis.fetch(input, init), clock,
   fund = createSimplicityRoute({reuseSeconds: 300}), publicFund = createSimplicityRoute({open: true, reuseSeconds: 300}),
   bulkFund = createSimplicityBulkRoute({reuseSeconds: 300}), estimates = createEstimatesRoute({lastRun: lastEstimatesRun}), estimate = runEstimates,
-  reportCheck = reportAlertCheck, readCheck = readAlertCheck} = {}) {
-  const apps = new WeakMap(), friends = new WeakMap();
+  reportCheck = reportAlertCheck, readCheck = readAlertCheck, watch = watchAlertChecks} = {}) {
+  const apps = new WeakMap(), friends = new WeakMap(), seconds = () => clock ? clock() : Math.floor(Date.now() / 1000);
   const getFriends = async env => {
     if (env.ACCOUNTS_ENABLED !== 'true' || env.FRIENDS_ALERTS_ENABLED !== 'true') return null;
     if (!friends.has(env)) friends.set(env, Promise.resolve().then(async () => {
@@ -57,19 +57,25 @@ export function createAccountWorker({compose = createAccountApp,
       const response = await app.fetch(request, env, ctx);
       if (path !== '/api/health' || env.FRIENDS_ALERTS_ENABLED !== 'true' || !response.ok) return response;
       try {
-        const [service, data, lastCheck] = await Promise.all([getFriends(env), response.clone().json(), readCheck(env).catch(() => null)]);
+        const [service, data, checks] = await Promise.all([getFriends(env), response.clone().json(), readCheck(env, seconds()).catch(() => ({}))]);
         const headers = new Headers(response.headers); headers.delete('Content-Length'); headers.set('Cache-Control','no-store');
-        return new Response(JSON.stringify({...data, friendsAlerts:{verificationReady:service?.ready===true,enrollmentAvailable:service?.enrollmentEnabled===true,scheduledConfigured:service?.scheduledConfigured===true,...(lastCheck?{checksWorking:lastCheck.status==='ok',lastCheck}:{})}}), {status:response.status,headers});
+        return new Response(JSON.stringify({...data, friendsAlerts:{verificationReady:service?.ready===true,enrollmentAvailable:service?.enrollmentEnabled===true,scheduledConfigured:service?.scheduledConfigured===true,...checks}}), {status:response.status,headers});
       } catch { return response; }
     },
     async scheduled(event, env, ctx) {
-      if (event?.cron === ESTIMATES_CRON) return estimate(env);
+      if (event?.cron === ESTIMATES_CRON) {
+        // This timer also notices when the alert timer has stopped. Neither job may hold up the other.
+        const [job, watched] = await Promise.allSettled([estimate(env), watch(env, {now: seconds()})]);
+        console.log(JSON.stringify({event: 'alert-watch', result: watched.value || 'watch-failed'}));
+        if (job.status === 'rejected') throw job.reason;
+        return job.value;
+      }
       if (env.FRIENDS_SCHEDULE_ENABLED !== 'true') return {status:'disabled'};
       const service = await getFriends(env);
       const work = (async () => {
         const result = service?.ready ? await service.scheduled() : {status:'unavailable'};
         // Reporting must never change the outcome of the check itself.
-        const report = await reportCheck(env, result?.status || 'unavailable', {now: clock ? clock() : Math.floor(Date.now() / 1000)}).catch(() => 'report-failed');
+        const report = await reportCheck(env, result?.status || 'unavailable', {now: seconds()}).catch(() => 'report-failed');
         return {result, report};
       })();
       if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work);

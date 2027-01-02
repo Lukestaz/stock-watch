@@ -1,8 +1,17 @@
 # Friends email alerts: current status
 
-## Database limit fixes, 2027-01-02 NZDT
+## Warning when checks stop, 2027-01-02 NZDT
 
 Written before deployment. Read `build` in `/api/health` for the live version.
+
+- The fund estimates timer now also checks the alert timer, at 13:40, 15:40, 17:40, 19:40 and 21:40 UTC on weekdays. If the last alert check is more than 45 minutes old, the owner is emailed. This shares the once-a-day limit with the failing-checks email.
+- `friendsAlerts.checksWorking` is also false while a check is overdue.
+- One test email goes to the same address on the first estimates run after deployment. `friendsAlerts.warningEmailTest` in `/api/health` shows the outcome. `accepted` means Gmail took it, not that it was seen. Changing `TEST_EMAIL` in `worker/src/account-alert-health.mjs` sends another.
+- Limit: if Cloudflare starts neither timer, or the app itself is down, no email is sent.
+
+## Database limit fixes, 2027-01-02 NZDT
+
+Live in `f130ad7` (PR #60), deployed 2027-01-02: https://github.com/Lukestaz/stock-watch/actions/runs/53278200271. The estimates run at 09:40 UTC that day finished without failures. Cloudflare's figures for the first bulk route calls showed about 1,900 rows read a call, against about 45,000 before.
 
 Cloudflare's free D1 plan allows [5 million rows read and 100,000 written a day](https://developers.cloudflare.com/d1/platform/pricing/), shared by every app on the account. When the writes ran out on 30 and 31 December UTC, alert checks failed and nobody was told. PR #58 (live in `5994585`) stopped the largest cause, fund prices being rewritten every two hours. This change covers the rest:
 
@@ -12,7 +21,7 @@ Cloudflare's free D1 plan allows [5 million rows read and 100,000 written a day]
 - **Recovery.** A database failure at start-up no longer leaves alerts off until Cloudflare replaces the Worker instance.
 - **Clean-up.** Each check also deletes expired sign-in attempts and sessions, up to 500 of each.
 
-Limits: if Cloudflare does not start the timer at all, no email is sent. There is no overall cap against someone deliberately flooding the public pages.
+Limit: there is no overall cap against someone deliberately flooding the public pages.
 
 Not yet observed: a real check on this version, or a real failure email. The first check is due 2027-01-04 13:00 UTC.
 
