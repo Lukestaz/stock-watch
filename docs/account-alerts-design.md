@@ -1,5 +1,7 @@
 # Account-scoped price alerts: design proposal
 
+**Note, 2027-01-02:** the email part was built and is live. This document is kept for the design reasons and owner decisions, and its status statements are as written in December 2026. Current state: [friends-alerts-status.md](friends-alerts-status.md).
+
 Status: proposal only, with owner decisions on schedule, limits, sender and WhatsApp provider recorded below. Nothing in the "Proposed design" or "Phased plan" sections exists unless it is listed under "Existing building blocks" or "Runtime findings". Drafted 2026-12-17 NZDT against main at `491eae4`; runtime, module and test files were read from main later the same day (see the provenance note under "Runtime findings"). No code, migration, flag, secret, cron registration or notification change is made or authorised by this document. Accepting a decision here is not approval to implement or activate it.
 
 ## Purpose and decisions

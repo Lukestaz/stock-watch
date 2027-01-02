@@ -2,13 +2,15 @@
 
 Read README.md for the existing application architecture. For the Simplicity feature, read docs/simplicity-status.md before making changes. Check the current branch and commit: a feature-branch handover is not a statement about production.
 
-For the public Simplicity read API (GET /api/public/v1/fund), read docs/simplicity-public-api.md. It separates merged, tested, deployed (owner-reported) and unverified states.
+For the public Simplicity read API (GET /api/public/v1/fund), read docs/simplicity-public-api.md. It covers the design, limits and open questions.
 
 For automated outcomes, read docs/automation-outcomes.md. The existing ci-results branch is the reporting location. Read simplicity/latest.json on that branch and verify its source commit, run and timestamps; do not substitute latest-successful.json for a failed latest attempt. An absent or older record does not verify current code.
 
 For the browser-test batch, read docs/simplicity-browser-status.md and ci-results:simplicity-browser/latest.json. Keep browser-job outcomes separate from the Simplicity unit/feed verification job. Test implementation and syntax checks do not establish browser execution or a passing workflow.
 
-For the friends email-alert work, read docs/friends-alerts-status.md. It is a branch handover covering what is committed and tested, not what is deployed or enabled; the friends flags default off. Check the branch, commit and latest check results before relying on it.
+For the friends email-alert work, read docs/friends-alerts-status.md. Alerts are live, so changes to that code can affect real emails.
+
+Files ending in -history.md are dated records. Do not read them for the current state.
 
 ## Outcome records
 
