@@ -225,3 +225,95 @@ The ten downloaded feeds at that checkpoint are KiwiSaver High Growth, Growth, B
 6. 2026-12-08 update: the dashboard link, production deployment and read-only flag are in place (see the 2026-12-01 section), so items 3 and 4 above are partly overtaken. PR #15 (six more Investment series in the dropdown) is merged as `3a6d379`; the release pin was done in PR #17 (`3805bfe`) and the owner reported the deployment (see the 2026-12-08 section). Still open: record the live page's fund, price and as-of date; read the live build SHA; and keep identity and freshness policy as the gate before any alert work.
 
 The reviewed app deployment workflow is manual and pinned to a separate release; this PR is not deployment approval. No merge, deployment, migration, provider setup or notification action is authorised by the CI/docs follow-up.
+
+## Status as recorded up to 2027-01-02
+
+#### Current state, 2026-12-30 NZDT
+
+- Live build, read from `/api/health` on 2026-12-30 at 10:39 UTC: `db7d52ef0ebb5a5feb30eba3ae840e0b1335021d` (PRs #54 and #55). The price Worker is on the same commit. The deploy step passed and registered both timers, but its check step failed on a mistake in the check script, so nothing was checked by that run: https://github.com/Lukestaz/stock-watch/actions/runs/52732465029. The corrected script was then run by hand against the live app and passed in full.
+- Migration 0011 applied and verified: https://github.com/Lukestaz/stock-watch/actions/runs/52504078490. Recovery point 2026-12-29T10:47:11Z.
+- Enabled: the read-only Simplicity page and the public single and bulk fund routes. Details and limits: [simplicity-public-api.md](simplicity-public-api.md).
+- Off: fund monitoring and fund alerts. The estimates job also refreshes the feeds of its twelve series, because it reads them through the app. Forward scenarios are not published.
+- Live: labelled estimates of unpublished prices for twelve of the sixteen series, through the current day, stored apart from official prices and scored once official prices arrive. The first scores, for 2026-12-24: all 12 official prices fell inside the 95% range, with an average miss of 0.18% against 0.25% for assuming no change, and closer than no change on 8 of 12. That is one day, all after the US close, so it is too early to judge. No estimate made before the US close has been scored.
+- The app makes the estimates itself since `db7d52e`. Before that a GitHub schedule did, and GitHub started it twice in about 11 slots.
+- Checked on the live page on 2026-12-29: twelve series show an estimate, a line for today and the chart strip. NZ Share, NZ Bond, NZ Cash and Defensive show none. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
+- Open: fund identity and freshness policy and redistribution terms.
+
+#### All sixteen feeds refreshed, 2027-01-02 NZDT
+
+Written before deployment. Read `build` in `/api/health` for the live version.
+
+The two-hourly job now also opens the four funds without estimates: KiwiSaver Defensive, NZ Share, NZ Bond and NZ Cash. Before this, Defensive, NZ Share and NZ Bond were last fetched on 29 December and showed prices to 23 December. The four are refreshed even when the estimates fail. `/api/v1/estimates/last-run` counts any that fail as `refreshFailed`. Stored data counts as fresh for one hour and the job runs every two, so the bulk route can still label a series `stale` between runs.
+
+#### Database use, 2027-01-02 NZDT
+
+Live in `f130ad7` (PR #60).
+
+- A fund refresh reads the stored history once and sends D1 only the prices that changed or were withdrawn. It used to read the history again after saving.
+- The fund routes reuse a successful answer for up to five minutes in each Worker instance, and never past the data's own one-hour freshness. The bulk route looks up each series by key instead of scanning the whole table.
+- The estimates job does not reuse answers, so its inputs are unchanged.
+- Reasons, and the matching alert changes: [friends-alerts-status.md](friends-alerts-status.md).
+
+#### Estimates made by the app
+
+Deployed 2026-12-30. Its first timed run is due at 11:40 UTC that day and had not been seen when this was written.
+
+- A Cloudflare timer, `40 1-23/2 * * *` (UTC), starts the job every two hours. The sums run in a Durable Object, `EstimatesRunner`, because they take 51 to 139 ms a fund in Node and [the free plan gives a timer 10 ms of CPU](https://developers.cloudflare.com/workers/platform/limits/). [Durable Objects list 30 seconds a request](https://developers.cloudflare.com/durable-objects/platform/limits/). That limit is from the documentation and has not been observed on this account.
+- No D1 migration, no new secret and no GitHub token. The method is unchanged, so `METHOD` stays `ridge-1`.
+- `/api/v1/estimates/last-run` reports when the job last ran and its counts. It holds no prices.
+- The GitHub workflow stays as a backup and for running by hand. A repeated estimate is ignored.
+- Rollback: once `EstimatesRunner` is deployed, Cloudflare refuses a version without it. To go back to an older build, keep the class or add a migration that deletes it. It stores only the last run's outcome, so deleting it loses no estimates.
+- Tested in the local Workers runtime on 2026-12-30 with live prices and an empty local D1: the first run stored 24 estimates with none failed, and the second added none. The local runtime needed compatibility date 2026-10-13, because it does not yet support the release's 2026-10-19.
+
+To check it, read `/api/v1/estimates/last-run` soon after an odd hour at :40 UTC.
+
+Older dated records: [simplicity-history.md](simplicity-history.md).
+
+## Public read API evidence, December 2026
+
+Status at 2026-12-28 NZDT: both public routes are live. The assistant read `/api/health` (build `4d7c46500a7f7db7fdaa4802b281e34e1626ec53`, database ready) and `/api/public/v1/funds?days=3` (HTTP 200) directly. In that bulk response KiwiSaver High Growth was `ok`, Conservative was `stale` (fetched 2026-12-03) and Growth, Balanced and Default were `missing`; later series were not read. This is the expected effect of having no scheduled refresh. Later sections that call the bulk route undeployed are historical.
+
+#### Merged and tested
+
+- PR #19 head `d74bd09` (read through the GitHub connector, 2026-12-16): 9 check runs succeeded and 1 (`publish-summary`) was skipped, as expected for a pull request. Test counts were not read.
+- PR #20 (deploy pin to `ef74f96`, one file) was merged. Its check results were not read.
+- PR #24 (bulk route) head `6789d61`, squash-merged as `4d7c465` (read through the GitHub connector, 2026-12-17): 9 check runs succeeded and 1 (`publish-summary`) was skipped. Test counts and job logs were not read; the connector has no log tool and a page fetch failed. The Simplicity workflow's `verify` job (run 49864504754) concluded success. That `worker/test/simplicity-bulk-route.test.mjs` ran is inferred from the workflow's path filters and its `simplicity-*.test.mjs` glob, not observed. Before CI, the route module alone was run in a scratch sandbox against a fake database.
+- No `ci-results` record has been read for `ef74f96` or `4d7c465`.
+
+#### Deployed (owner-reported)
+
+The owner pasted this job summary on 2026-12-16 at about 22:32 NZDT: deployed and verified `ef74f96ee94c3d27aef39d75c494f7678d26d870` to stock-watch-app; existing migrated D1 retained; verification, enrolment and schedule flags false; app cron empty; SIMPLICITY_READ_ONLY true; fund route HTTP 200; served simplicity.js lists the six added Investment series; NZ Cash fund route HTTP 200; public fund route HTTP 200 with CORS and preflight 204; no migrations, provider-secret changes or email sends.
+
+Not read: the run number, run ID and job logs. The assistant's fetch of the Worker, including /api/health, failed, so the live build SHA was not independently read. The bulk route is not part of that deployment.
+
+#### Live response (owner-pasted, 2026-12-17 06:33 NZDT)
+
+The owner reported a successful response from the single-fund route for `series=simplicity:kiwisaver:high-growth`. The pasted text was cut off inside `history`. What it shows: schemaVersion 1; currency NZD; downloadStatus passed; 909 rows; firstDate 2023-05-02 (price 1); asOfDate 2026-12-14; price 1.5974; fetchedAt 2026-12-16T17:33:27.650Z (06:33 NZDT on 2026-12-17); expectedAsOfDate null; freshness unchecked; benchmarkChecks empty; identityVerified false; alertEligible false.
+
+Not seen: the `cache` and `notice` objects, the response headers, and any of the other 15 series. The latest observation date is three days before the retrieval date; with no publication schedule established, this is recorded as an observation, not as staleness.
+
+## Simplicity data-first UI - 2026-11-09
+
+UI update based on main ccde150a62c0c9e5352987152041361fe9df733c. The downloader fix and five regression tests were committed there first; this update retains them. No new branch.
+
+Separate scheme/fund selectors remember only public fund and chart preferences on this device. Price, observation date and change since the preceding observation lead the page. Recent prices are visible; View all expands the returned history. 1M/3M/6M/1Y use rolling 30/90/180/365-day windows ending at the latest observation. All means all returned data. Ranges redraw locally. The chart supports pointer/touch inspection and arrow/Home/End keys, including flat and single-observation histories. A compact unverified-source badge remains visible; retrieval/cache/freshness details are collapsed. Stale data remains explicit; failed refreshes hide previous prices. The stock dashboard links to the fund page.
+
+Local preparation: all four changed JS/MJS files in the combined preparation passed node --check; five downloader tests passed using actual main parser/catalogue dependencies checked against their Git blob hashes. HTML IDs and label targets passed structural checks. Browser tests have NOT been executed for this UI update. No fresh full-CI or live-deployment pass is claimed. Prior successful browser/CI results are not evidence for this commit. Require fresh Simplicity browser, diagnostics and dashboard results for the actual UI commit SHA; ci-results records must match it.
+
+No deployment, migrations, feature activation, alerts, notifications or workflow changes. Fund API validation, request-race protection, same-origin access and backend safeguards remain intact. The inspected main app deploy is manual and pinned to an older release; this commit does not publish the UI. Before a separately approved deployment, review the full main/release runtime and configuration differences; the downloader port alone does not establish deployment parity.
+
+## Simplicity UI production release - 2026-11-14
+
+Historical. The release workflow and script described here were removed on 2026-12-30. Releases now use `deploy-app.yml`.
+
+Preparation was committed as 49a6fe6a82f38607e9f40fa984686485f7540978. Its verification record passed 72 Simplicity and 95 account/runtime tests, UI syntax and all ten feed checks. Activation fc5bed6a45d6fa879f3fc3a5a251efcfd16112ad triggered release run 43519678057: combined checks succeeded, deployment preflight failed, deploymentAttempted=false and outcome=not-deployed. No upload or migration was recorded.
+
+The original runner incorrectly required friendsAlerts fields absent from the actual account-preview health handler. This correction validates the real health contract and independently requires exactly one plain_text binding for each of FRIENDS_ALERTS_ENABLED=false, FRIENDS_ENROLLMENT_ENABLED=false, FRIENDS_SCHEDULE_ENABLED=false and SIMPLICITY_READ_ONLY=true, before and after upload. Missing, duplicate, mistyped or enabled bindings block deployment. If health supplies optional alert-capability fields, they must also be explicitly false. Seven local guard tests pass, including a synthetic invocation of the real production health handler checked against blob c84c769aeb58464d32a639eeed2457707350abf1. Syntax passed. These are local checks, not a successful deployment.
+
+This commit requests retry attempt 2 by changing the explicit release manifest. The existing request-only workflow reruns guard, combined runtime/frontend, account, legacy and isolated desktop/mobile browser tests before provider access. No automatic deployment on arbitrary app-source edits is introduced.
+
+Target remains stock-watch-app at https://stock-watch-app.lukestaz.workers.dev, Cloudflare account c4814713eafd41ae857b9a8097610df6 and existing D1 4cb54afc-8f2d-4f62-8b6b-7d59f343b938. Frontend remains 9bcea9ce1008847dca71069d48d1b0957c5193e0; runtime remains 51f4f4400f008a0aa2d913febbfe0ae1a067b654. The live build must still match the expected runtime before upload. The runtime retains the working downloader and production-only exception diagnostics; the frontend retains tested UI code and newer public stock snapshots.
+
+No migrations, secrets rotation, private-row queries, notifications or alert activation. Existing schema is checked using read-only metadata, and ordinary fund GETs may refill the public-price cache. Sign-in, D1, price-service and rate-limit bindings remain guarded. Asset hashes, build markers, two fund series/cache reuse, origin rejection, anonymous watchlist rejection and disabled alert routes are checked after upload. Capture previous deployment/version IDs; no automatic rollback.
+
+Inspect ci-results:simplicity-release/ui/latest.json and the per-run record for the actual retry source SHA. Require checksJobResult=success, deployJobResult=success and deploymentVerified=true before reporting live success. A manifest commit alone is not deployment proof. Preserve failure records and distinguish a preflight rejection from an unhealthy production app.

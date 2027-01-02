@@ -14,33 +14,33 @@ A stock watchlist with delayed prices, daily-history charts, personal targets, G
 
 ## Legacy GitHub Pages dashboard
 
-The release patch retires the dashboard at https://lukestaz.github.io/stock-watch/ and replaces it with `legacy-pages/`: a static moved notice and explicit local snapshot downloads. This replacement takes effect only after the release is merged to main and its Pages workflow succeeds. Pages hosting remains solely for the notice; the old app, market-data assets and API calls are not published there.
+The old dashboard at https://lukestaz.github.io/stock-watch/ is retired. That address serves `legacy-pages/`: a static moved notice and explicit local snapshot downloads (checked 2027-01-02). Pages hosting remains solely for the notice; the old app, market-data assets and API calls are not published there.
 
 The notice does not automatically redirect, upload, import, overwrite or erase watchlists. Device exports read only the existing `space-stock-watch:v1:watchlist` key after a click in the original browser/profile. Old `#watch=` share links can export their snapshot explicitly. Downloads contain readable ticker/target data; keep them private. They are backups, not automatic cloud imports. Recreate entries explicitly in the account editor if needed.
 
-Keep `site/`: it is the Cloudflare app's source, not disposable Pages output. Update bookmarks and home-screen shortcuts to the app URL. The previous `/space-stock-watch/` project URL is not recreated by this release.
+Keep `site/`: it is the Cloudflare app's source, not disposable Pages output. Update bookmarks and home-screen shortcuts to the app URL. The previous `/space-stock-watch/` project URL was not recreated.
 
-## Deployment after release merge
+## Deployment
 
 - `Deploy Stock Watch app`: manual only. It deploys one pinned release SHA and needs the exact confirmation text in the workflow. A release needs a reviewed pin change first; merging code or a pin does not deploy. It checks the D1 schema, deploys, then verifies build, account mode, database, frontend, fund routes and anonymous/origin rejection. Monitor and catalogue runs do not republish the app, so its baked `data.json` and `catalog.json` change only on a deploy.
 - `Deploy D1 price cache Worker`: runs manually and automatically when price Worker source changes on main. Runs cache/HTTP tests, checks the existing target and schema, preserves provider secrets, deploys with a build marker, and verifies health plus two AAPL responses.
 - `Publish legacy dashboard retirement notice`: main-only publication of `legacy-pages/`, never `site/`. Monitor/catalogue completions no longer republish the retired dashboard.
-- Existing monitor and catalogue schedules/configuration remain unchanged. The monitor can send real configured alerts; these release changes do not test delivery or enroll account watchlists.
+- Existing monitor and catalogue schedules/configuration remain unchanged. The monitor can send real configured alerts.
 
-Deployment uses pinned Wrangler 4.150.0 and the existing database. No workflow in this release applies migrations, rotates credentials or deletes private data. A failed post-deployment check does not automatically roll back uploaded code.
+Deployment uses pinned Wrangler 4.150.0 and the existing database. The app deploy workflow never applies migrations, rotates credentials or deletes private data. A failed post-deployment check does not automatically roll back uploaded code.
 
-## Verification record - 21 October 2026
+## Current status
 
-User-supplied Actions logs showed 90 account tests passing; all five required account tables/columns and six named indexes/triggers present; account-enabled deployment version `218a8bb8-d86f-4045-8487-78c7f43817ab`; and all six live post-deployment checks passing. The user also reported completing the sign-in/watchlist browser check via a private session. These are historical supplied results, not a claim that every future deployment or notification channel is verified.
-
-The retirement export tests and release workflow checks are separate additions. The main-branch release and retirement notice still require their own successful runs after merge.
+- Live version: read `build` in https://stock-watch-app.lukestaz.workers.dev/api/health.
+- Email alerts: [docs/friends-alerts-status.md](docs/friends-alerts-status.md).
+- Simplicity funds and estimates: [docs/simplicity-status.md](docs/simplicity-status.md).
 
 ## Price and alert limitations
 
 Prices are delayed market observations, not executable quotes. Refreshing does not guarantee a newer observation. Keep cache freshness, observation time and failed lookup states distinct. Check a current broker quote independently before trading.
 
-Account watchlist edits do not enroll scheduled alerts. The legacy monitor uses `config/targets.json` and its configured notification destinations separately. GitHub often starts it hours late, so a target hit it missed is still sent, labelled as a late alert, if the price is no more than 24 hours old. Exactly-once delivery and actual notification receipt are not guaranteed; real channel tests require explicit approval. Share links and downloaded snapshots are not encrypted. Preserve unsaved drafts when resolving save conflicts rather than silently overwriting another device's changes.
+Signed-in users can turn on email alerts for each stock. Editing a watchlist does not turn them on. The legacy monitor uses `config/targets.json` and its configured notification destinations separately. GitHub often starts it hours late, so a target hit it missed is still sent, labelled as a late alert, if the price is no more than 24 hours old. Exactly-once delivery and actual notification receipt are not guaranteed; real channel tests require explicit approval. Share links and downloaded snapshots are not encrypted. Preserve unsaved drafts when resolving save conflicts rather than silently overwriting another device's changes.
 
-## Remaining release checks
+## Open items
 
-Review and merge the feature branch; verify the main app and price workflows; and verify the old URL serves only the notice. Chart zoom/date-selection preservation remains a separate low-priority issue.
+Keeping chart zoom and the selected date when prices update is a separate low-priority item.
