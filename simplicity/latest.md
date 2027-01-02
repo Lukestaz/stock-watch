@@ -1,10 +1,10 @@
 # Simplicity verification outcome
 
 Result: passed
-Source: refs/heads/main @ db7d52ef0ebb5a5feb30eba3ae840e0b1335021d
-Run: https://github.com/Lukestaz/stock-watch/actions/runs/52731462428 (attempt 1)
+Source: refs/heads/main @ 5994585c519ac850420716024bb65ec3efd8a9a5
+Run: https://github.com/Lukestaz/stock-watch/actions/runs/53275986973 (attempt 1)
 
-- simplicity: passed (103/103 passed)
+- simplicity: passed (104/104 passed)
 - accounts: passed (306/306 passed)
 - ui: passed
 - feeds: passed
