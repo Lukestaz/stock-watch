@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type DEPLOY stock-watch-app 5994585 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        description: 'Type DEPLOY stock-watch-app f130ad7 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
         required: true
         type: string
 permissions:
@@ -17,19 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RELEASE_SHA: 5994585c519ac850420716024bb65ec3efd8a9a5
+      RELEASE_SHA: f130ad74f199fe654903ce9ae9beba366e42721b
       APP_URL: https://stock-watch-app.lukestaz.workers.dev
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - name: Require exact manual deployment confirmation
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app 5994585 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
+        run: test "$CONFIRMATION" = 'DEPLOY stock-watch-app f130ad7 ALERTS-ON SIMPLICITY-READ-ONLY PUBLIC-FUND-API PUBLIC-BULK-API'
       - name: Initialize runner build path
         run: echo "APP_DIR=$RUNNER_TEMP/stock-watch-app-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
-          ref: 5994585c519ac850420716024bb65ec3efd8a9a5
+          ref: f130ad74f199fe654903ce9ae9beba366e42721b
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -147,10 +147,17 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          ALERT_TO_EMAIL: ${{ secrets.ALERT_TO_EMAIL }}
         run: |
           python3 - <<'PY'
           import json,os,sys,urllib.request
           names=['GMAIL_USER','GMAIL_APP_PASSWORD','ALPACA_KEY','ALPACA_SECRET']
+          # Where failing alert checks are reported. Optional, because the app falls back to GMAIL_USER.
+          optional='ALERT_TO_EMAIL'
+          if os.environ.get(optional,'').strip():
+              names.append(optional)
+          else:
+              print('::warning::ALERT_TO_EMAIL is not a repository secret. Unless it is already on the Worker, failure emails go to GMAIL_USER.')
           url='https://api.cloudflare.com/client/v4/accounts/'+os.environ['CLOUDFLARE_ACCOUNT_ID']+'/workers/scripts/stock-watch-app/secrets'
           def call(method,body=None):
               request=urllib.request.Request(url,method=method,data=None if body is None else json.dumps(body).encode(),headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Content-Type':'application/json'})
