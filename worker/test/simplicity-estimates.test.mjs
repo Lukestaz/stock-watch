@@ -68,15 +68,15 @@ const dates = []; for (let t = Date.UTC(2026, 11, 24); dates.length < 420; t -= 
 const level = (i, k) => 100 * Math.exp(.05 * Math.sin(i * (.7 + k * .31) + k) + .03 * Math.sin(i * (1.9 + k * .17)));
 const history = dates.slice(0, -2).map((asOfDate, i) => ({ asOfDate, price: 1.5 * Math.exp(.6 * Math.log(level(i, 0) / 100)) }));
 function job(db, { broken = [], prices = true } = {}) {
-  const kept = new Map(), seen = { prices: 0, rates: 0 }, e = env(db);
+  const kept = new Map(), seen = { prices: 0, rates: 0 }, opened = new Set(), e = env(db);
   e.PRICES = { fetch: async r => { seen.prices++; const symbol = new URL(r.url).searchParams.get('symbol'), k = ETFS.indexOf(symbol); return prices ? Response.json({ symbol, historyDataCutoff: '2026-12-25T01:00:00Z', history: dates.map((d, i) => ({ t: d, c: level(i, k) })) }) : new Response('', { status: 503 }); } };
   const runner = new EstimatesRunner({ storage: { get: async k => kept.get(k), put: async (k, v) => { kept.set(k, structuredClone(v)); } } }, e, {
     clock: () => now, wait: 0,
     fetcher: async url => { seen.rates++; assert.ok(url.startsWith('https://api.frankfurter.dev/')); return Response.json({ base: 'NZD', rates: Object.fromEntries(dates.map((d, i) => [d, { USD: level(i, 6), EUR: level(i, 7), JPY: level(i, 8) }])) }); },
-    fund: async (r, local) => { const seriesId = new URL(r.url).searchParams.get('series'); assert.ok((await local.ACCOUNT_LIMIT.limit()).success); return broken.includes(seriesId) ? new Response('', { status: 503 }) : Response.json({ snapshot: { seriesId, freshness: 'unchecked' }, cache: { state: 'cached' }, history }); }
+    fund: async (r, local) => { const seriesId = new URL(r.url).searchParams.get('series'); opened.add(seriesId); assert.ok((await local.ACCOUNT_LIMIT.limit()).success); return broken.includes(seriesId) ? new Response('', { status: 503 }) : Response.json({ snapshot: { seriesId, freshness: 'unchecked' }, cache: { state: 'cached' }, history }); }
   });
   e.ESTIMATES = { idFromName: name => name, get: () => ({ fetch: (url, init) => runner.fetch(new Request(url, init)) }) };
-  return { e, seen };
+  return { e, seen, opened };
 }
 const stored = t => { const db = database(t); return Object.assign(db, { prepare: sql => ({ bind: (...args) => ({ sql, args, run: async () => { const count = () => db.run('SELECT count(*) AS n FROM simplicity_estimates')[0].n, before = count(); db.run(sql, ...args); return { meta: { changes: count() - before } }; } }) }) }); };
 
@@ -84,7 +84,7 @@ test('the app makes and stores estimates itself, and a repeat run adds nothing',
   const db = stored(t), { e, seen } = job(db);
   assert.equal(await lastEstimatesRun(e), null);
   const first = await runEstimates(e);
-  assert.deepEqual(first, { at: new Date(now).toISOString(), marketUntil: '2026-12-24', estimates: 24, added: 24, failed: 0, status: 'ok' });
+  assert.deepEqual(first, { at: new Date(now).toISOString(), marketUntil: '2026-12-24', estimates: 24, added: 24, failed: 0, status: 'ok', refreshFailed: 0 });
   assert.deepEqual(seen, { prices: 6, rates: 1 });
   assert.deepEqual(db.run('SELECT DISTINCT for_date,lag FROM simplicity_estimates ORDER BY 1'), [{ for_date: '2026-12-23', lag: 0 }, { for_date: '2026-12-24', lag: 0 }]);
   assert.equal((await runEstimates(e)).added, 0);
@@ -98,6 +98,13 @@ test('one failing fund does not stop the rest, and a failed run is reported', as
   const { e } = job(stored(t), { prices: false });
   assert.equal((await runEstimates(e)).status, 'failed'); assert.equal((await lastEstimatesRun(e)).status, 'failed');
   assert.deepEqual(await runEstimates({ ...e, SIMPLICITY_READ_ONLY: 'false' }), { status: 'disabled' });
+});
+test('the four funds without estimates are refreshed too, even when estimates fail', async t => {
+  const { e, opened } = job(stored(t)); await runEstimates(e); assert.equal(opened.size, 16);
+  const down = job(stored(t), { prices: false }); await runEstimates(down.e);
+  assert.deepEqual([...down.opened], ['simplicity:kiwisaver:defensive', 'simplicity:investment:nz-share', 'simplicity:investment:nz-bond', 'simplicity:investment:nz-cash']);
+  const one = await runEstimates(job(stored(t), { broken: ['simplicity:investment:nz-bond'] }).e);
+  assert.equal(one.status, 'partial'); assert.equal(one.refreshFailed, 1); assert.equal(one.failed, 0); assert.equal(one.added, 24);
 });
 test('each timer runs only its own job, on the days intended', async () => {
   const ran = [], worker = createAccountWorker({ estimate: async () => { ran.push('estimates'); return { status: 'ok' }; }, friendsLoader: async () => ({ createFriendsRuntime: async () => ({ ready: true, scheduled: async () => { ran.push('alerts'); return { status: 'ok' }; } }) }) });

@@ -9,11 +9,17 @@
 - Live: labelled estimates of unpublished prices for twelve of the sixteen series, through the current day, stored apart from official prices and scored once official prices arrive. The first scores, for 2026-12-24: all 12 official prices fell inside the 95% range, with an average miss of 0.18% against 0.25% for assuming no change, and closer than no change on 8 of 12. That is one day, all after the US close, so it is too early to judge. No estimate made before the US close has been scored.
 - The app makes the estimates itself since `db7d52e`. Before that a GitHub schedule did, and GitHub started it twice in about 11 slots.
 - Checked on the live page on 2026-12-29: twelve series show an estimate, a line for today and the chart strip. NZ Share, NZ Bond, NZ Cash and Defensive show none. Method, accuracy and limits: [simplicity/nowcast-backtest.md](simplicity/nowcast-backtest.md).
-- Open: fund identity and freshness policy, redistribution terms, and whether to refresh the other four feeds on a schedule (they can read `stale` or `missing` in the bulk route until someone requests them).
+- Open: fund identity and freshness policy and redistribution terms.
+
+## All sixteen feeds refreshed, 2027-01-02 NZDT
+
+Written before deployment. Read `build` in `/api/health` for the live version.
+
+The two-hourly job now also opens the four funds without estimates: KiwiSaver Defensive, NZ Share, NZ Bond and NZ Cash. Before this, Defensive, NZ Share and NZ Bond were last fetched on 29 December and showed prices to 23 December. The four are refreshed even when the estimates fail. `/api/v1/estimates/last-run` counts any that fail as `refreshFailed`. Stored data counts as fresh for one hour and the job runs every two, so the bulk route can still label a series `stale` between runs.
 
 ## Database use, 2027-01-02 NZDT
 
-Written before deployment. Read `build` in `/api/health` for the live version.
+Live in `f130ad7` (PR #60).
 
 - A fund refresh reads the stored history once and sends D1 only the prices that changed or were withdrawn. It used to read the history again after saving.
 - The fund routes reuse a successful answer for up to five minutes in each Worker instance, and never past the data's own one-hour freshness. The bulk route looks up each series by key instead of scanning the whole table.

@@ -26,7 +26,7 @@ Open access: an unauthenticated, read-only endpoint so other projects (for examp
 - Rate limit: the same ACCOUNT_LIMIT binding with the key prefix 'public-funds-bulk:' + client IP; one hit per request.
 - Caching and CORS: the same as the single-fund route, including the notice object and public caching on 200 only. A 200 is returned even when some series are stale or missing; database or limiter failure returns 503 with no-store.
 - Database reads (added 2027-01-02): each series is looked up by key. The full 90-day window is read once and reused for up to five minutes per Worker instance, whatever `days` is asked for, so `generatedAt` is the time of that read and can be up to five minutes old. With public caching on top, an answer can be about ten minutes old.
-- Limit of this design: with no cron, stored data only updates when the single-fund route is requested for a series, so unrequested series will read `stale` or `missing`.
+- Updates: the app's two-hourly job refreshes all 16 series (the last four added 2027-01-02). Stored data counts as fresh for one hour, so a series can read `stale` between runs.
 
 ## Evidence
 

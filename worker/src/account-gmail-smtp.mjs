@@ -5,8 +5,8 @@ const base64=text=>{const bytes=encoder.encode(text);let out='';for(const b of b
 class Rejected extends Error{}
 export function createGmailSmtpTransport({enabled=false,connect,username,appPassword,timeoutMs=15000,purpose='verification'}={}){
  const password=typeof appPassword==='string'?appPassword.replaceAll(' ',''):'';
- const subject={'price-alert':'[Stock Watch] Price alert','alert-problem':'[Stock Watch] Alert checks are failing',verification:'[Stock Watch] Verify your email address'}[purpose];
- const configured=['verification','price-alert','alert-problem'].includes(purpose)&&enabled===true&&typeof connect==='function'&&mailbox(username)&&/^[A-Za-z]{16}$/.test(password)&&Number.isInteger(timeoutMs)&&timeoutMs>=10&&timeoutMs<=30000;
+ const subject={'price-alert':'[Stock Watch] Price alert','alert-problem':'[Stock Watch] Alert checks are failing','alert-stopped':'[Stock Watch] Alert checks have stopped','alert-test':'[Stock Watch] Test of the alert warning email',verification:'[Stock Watch] Verify your email address'}[purpose];
+ const configured=['verification','price-alert','alert-problem','alert-stopped','alert-test'].includes(purpose)&&enabled===true&&typeof connect==='function'&&mailbox(username)&&/^[A-Za-z]{16}$/.test(password)&&Number.isInteger(timeoutMs)&&timeoutMs>=10&&timeoutMs<=30000;
  return {configured,async send(message){
   if(!configured)return {outcome:'not_sent',category:'missing_configuration'};
   if(!message||message.from!==username||!mailbox(message.to)||message.subject!==subject||typeof message.text!=='string'||encoder.encode(message.text).length>8192)return {outcome:'not_sent',category:'invalid_message'};
