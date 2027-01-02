@@ -5,7 +5,7 @@
         "near": false,
         "target": false
       },
-      "history_day": "2027-01-01",
+      "history_day": "2027-01-02",
       "last": "2027-01-01T00:59:00Z",
       "target_revision": 1,
       "target_value": "1E+1"
@@ -15,7 +15,7 @@
         "near": true,
         "target": true
       },
-      "history_day": "2027-01-01",
+      "history_day": "2027-01-02",
       "last": "2027-01-01T00:53:00Z",
       "target_revision": 1,
       "target_value": "15"
@@ -25,7 +25,7 @@
         "near": true,
         "target": true
       },
-      "history_day": "2027-01-01",
+      "history_day": "2027-01-02",
       "last": "2027-01-01T00:59:00Z",
       "target_revision": 1,
       "target_value": "4E+1"
@@ -35,7 +35,7 @@
         "near": true,
         "target": true
       },
-      "history_day": "2027-01-01",
+      "history_day": "2027-01-02",
       "last": "2027-01-01T00:59:00Z",
       "target_revision": 1,
       "target_value": "1E+2"
