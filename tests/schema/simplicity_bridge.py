@@ -17,7 +17,7 @@ try:
         for statement in json.load(sys.stdin):
             cursor = connection.execute(statement['sql'], statement['args'])
             rows = [dict(row) for row in cursor.fetchall()] if cursor.description else []
-            results.append({'success': True, 'results': rows})
+            results.append({'success': True, 'results': rows, 'meta': {'changes': max(cursor.rowcount, 0)}})
         connection.execute('COMMIT')
         print(json.dumps(results))
 except Exception:

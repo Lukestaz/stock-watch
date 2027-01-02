@@ -46,7 +46,8 @@ export function createSimplicityStore(db) {
       const resultSet = await run([
         stmt(`INSERT INTO simplicity_observations(series_id,as_of_date,price)
           SELECT ?,json_extract(value,'$.date'),json_extract(value,'$.price') FROM json_each(?) WHERE ${fence}
-          ON CONFLICT(series_id,as_of_date) DO UPDATE SET price=excluded.price`, [seriesId, payload, seriesId, owner, at]),
+          ON CONFLICT(series_id,as_of_date) DO UPDATE SET price=excluded.price
+          WHERE simplicity_observations.price IS NOT excluded.price`, [seriesId, payload, seriesId, owner, at]),
         stmt(`DELETE FROM simplicity_observations WHERE series_id=? AND ${fence}
           AND as_of_date NOT IN (SELECT json_extract(value,'$.date') FROM json_each(?))`, [seriesId, seriesId, owner, at, payload]),
         stmt('UPDATE simplicity_fetch_state SET fetched_at=?,checked_at=?,fresh_until=?,retry_at=0,failures=0,lease_owner=NULL,lease_until=0 WHERE series_id=? AND lease_owner=? AND lease_until>? RETURNING series_id', [result.fetchedAt, at, at + 3600, seriesId, owner, at])
